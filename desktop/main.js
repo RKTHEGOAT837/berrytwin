@@ -46,6 +46,9 @@ function createWindow() {
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, webviewTag: true, backgroundThrottling: false }
   });
+  // Windows: no menu bar. The sidebar already has Dashboard, Developer tools and Help;
+  // the menu stays registered so its keyboard shortcuts (Ctrl+1/2/3, F5, Ctrl+Shift+I) still work.
+  if (!IS_MAC) { win.setMenuBarVisibility(false); win.setAutoHideMenuBar(false); }
   win.loadFile(SHELL_FILE);
   win.webContents.on("did-fail-load", (_e, code, _d, _u, isMain) => { if (isMain && code !== -3) win.loadFile(path.join(__dirname, "offline.html")); });
   // The shell never navigates away from itself.
