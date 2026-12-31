@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: npm ci
+      - name: Use electron-builder's own installer (the hand-made NSIS script is for local Linux builds)
+        run: rm -f build/installer.nsi build/icon.ico
       - name: Build
         run: npx electron-builder ${{ matrix.args }} --publish never
         env:
