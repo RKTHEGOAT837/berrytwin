@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { I18nProvider, useT } from "./i18n";
-import { C } from "./theme";
+import { useC } from "./theme";
 import { clearSession, getToken } from "./api";
 import { clearEnded, startTracking, tripEndedInBackground, wantsTracking } from "./gps";
 import Walkthrough from "./screens/Walkthrough";
@@ -16,6 +16,7 @@ type Phase = "loading" | "walkthrough" | "join" | "status";
 
 function Root() {
   const { t } = useT();
+  const C = useC();
   const [phase, setPhase] = useState<Phase>("loading");
   const [help, setHelp] = useState(false);
   const [notice, setNotice] = useState("");
@@ -56,10 +57,11 @@ function Root() {
 }
 
 export default function App() {
+  const C = useC();     // follows the phone's light/dark setting, live
   return (
     <SafeAreaProvider>
       <I18nProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={C.isDark ? "light" : "dark"} backgroundColor={C.bg} />
         <Root />
       </I18nProvider>
     </SafeAreaProvider>

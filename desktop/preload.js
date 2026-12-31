@@ -9,7 +9,8 @@ contextBridge.exposeInMainWorld("btDesktop", {
   os: info.platform,
   apiBase: "",
   installUpdate: i => ipcRenderer.invoke("bt:installUpdate", { latest: i.latest, url: i.url, sha256: i.sha256, notes: i.notes }),
-  checkUpdate: () => ipcRenderer.invoke("bt:checkUpdate")
+  checkUpdate: () => ipcRenderer.invoke("bt:checkUpdate"),
+  setTheme: mode => ipcRenderer.send("bt:theme", mode)
 });
 if (location.protocol === "file:") {
   contextBridge.exposeInMainWorld("btDev", {

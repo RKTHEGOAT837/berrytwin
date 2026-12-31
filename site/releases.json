@@ -1,0 +1,6 @@
+{
+  "desktop": { "version": "2.1.0", "min": "2.0.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.0/BerryTwin-Setup-2.1.0.exe", "notes": "Windows installer" },
+  "mac": { "version": "2.1.0", "min": "2.0.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.0/BerryTwin-2.1.0-mac.dmg", "notes": "Mac app (Apple Silicon and Intel)" },
+  "android": { "version": "2.1.0", "min": "2.0.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.0/BerryTwin-2.1.0.apk", "notes": "Android app (APK)" },
+  "driver_android": { "version": "2.1.0", "min": "2.1.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.0/BerryTwin-Driver-2.1.0.apk", "notes": "Driver app (APK)" }
+}

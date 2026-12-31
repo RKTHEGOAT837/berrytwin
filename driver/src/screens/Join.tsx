@@ -3,13 +3,15 @@ import React, { useEffect, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { C, R, RB } from "../theme";
+import { Palette, R, RB, useC, useStyles } from "../theme";
 import { useT } from "../i18n";
 import { Btn, Icon } from "../ui";
 import { ApiError, join } from "../api";
 
 export default function Join({ onJoined, onHelp, notice }: { onJoined: () => void; onHelp: () => void; notice?: string }) {
   const { t } = useT();
+  const C = useC();
+  const s = useStyles(makeStyles);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -45,7 +47,7 @@ export default function Join({ onJoined, onHelp, notice }: { onJoined: () => voi
           <Text style={s.p}>{t("joinHelp")}</Text>
           <Text style={s.label}>{t("code")}</Text>
           <TextInput value={code} onChangeText={v => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
-            autoCapitalize="characters" autoCorrect={false} autoComplete="off" maxLength={6} placeholder="K7P2QX" placeholderTextColor="#cbd5e1"
+            autoCapitalize="characters" autoCorrect={false} autoComplete="off" maxLength={6} placeholder="K7P2QX" placeholderTextColor={C.isDark ? C.faint : "#cbd5e1"}
             style={s.code} returnKeyType="next" textContentType="oneTimeCode" />
           <Text style={s.label}>{t("yourName")}</Text>
           <TextInput value={name} onChangeText={setName} style={s.input} maxLength={60} autoComplete="name" />
@@ -59,21 +61,21 @@ export default function Join({ onJoined, onHelp, notice }: { onJoined: () => voi
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg },
   scroll: { padding: 20, paddingBottom: 60 },
   top: { flexDirection: "row", alignItems: "center", marginBottom: 28 },
   logo: { width: 36, height: 36, borderRadius: 8, marginRight: 10 },
   brand: { flex: 1, fontSize: 18, fontWeight: "600", color: C.ink, letterSpacing: -0.3 },
-  help: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  help: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: C.card },
   notice: { flexDirection: "row", alignItems: "center", backgroundColor: C.okBg, borderWidth: 1, borderColor: C.okLine, padding: 14, borderRadius: R, marginBottom: 18 },
   noticeT: { flex: 1, color: C.ok, fontSize: 17, fontWeight: "600", marginLeft: 10 },
   h: { fontSize: 28, fontWeight: "700", color: C.ink, letterSpacing: -0.5 },
   p: { fontSize: 17, color: C.muted, marginTop: 6, marginBottom: 20, lineHeight: 25 },
   label: { fontSize: 16, fontWeight: "600", color: C.text, marginTop: 14, marginBottom: 8 },
-  code: { fontSize: 36, fontWeight: "600", letterSpacing: 10, textAlign: "center", color: C.ink, backgroundColor: "#fff",
-    borderWidth: 1.5, borderColor: "#cbd5e1", borderRadius: R, paddingVertical: 16, fontVariant: ["tabular-nums"] },
-  input: { fontSize: 19, color: C.ink, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: RB, paddingHorizontal: 16, paddingVertical: 14, minHeight: 54 },
+  code: { fontSize: 36, fontWeight: "600", letterSpacing: 10, textAlign: "center", color: C.ink, backgroundColor: C.card,
+    borderWidth: 1.5, borderColor: C.isDark ? "#334155" : "#cbd5e1", borderRadius: R, paddingVertical: 16, fontVariant: ["tabular-nums"] },
+  input: { fontSize: 19, color: C.ink, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: RB, paddingHorizontal: 16, paddingVertical: 14, minHeight: 54 },
   err: { flexDirection: "row", alignItems: "center", backgroundColor: C.badBg, borderWidth: 1, borderColor: C.badLine, borderRadius: R, padding: 12, marginTop: 16 },
   errT: { flex: 1, color: C.bad, fontSize: 16, fontWeight: "600", marginLeft: 10 }
 });

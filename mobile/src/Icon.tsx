@@ -2,6 +2,7 @@
    Same set as the website and the desktop app. */
 import React from "react";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { useC } from "./theme";
 
 type El = ["p", string] | ["c", number, number, number] | ["r", number, number, number, number, number];
 
@@ -44,7 +45,9 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-export function Icon({ name, size = 20, color = "#334155", width = 1.75 }: { name: IconName; size?: number; color?: string; width?: number }) {
+export function Icon({ name, size = 20, color, width = 1.75 }: { name: IconName; size?: number; color?: string; width?: number }) {
+  const C = useC();
+  if (!color) color = C.text;     // default: body text colour of the active theme
   const els = ICONS[name] as El[];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">

@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { C } from "./Walkthrough";
+import { Palette, useC, useStyles } from "./theme";
 import { Icon } from "./Icon";
 
 export default function VideoScreen({ base, onClose }: { base: string; onClose: () => void }) {
   const url = base + "/media/berry-setup.mp4";
+  const C = useC();
+  const s = useStyles(makeStyles);
   const player = useVideoPlayer(url, p => { p.loop = false; p.play(); });
   const [status, setStatus] = useState<string>("loading");
   const [err, setErr] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function VideoScreen({ base, onClose }: { base: string; onClose: 
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: "#0b1220" },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, height: 52 },
   closeRow: { flexDirection: "row", alignItems: "center", width: 80 },

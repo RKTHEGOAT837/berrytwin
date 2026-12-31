@@ -16,7 +16,7 @@
    Bluetooth (pairing, OTA) and USB serial (flashing, serial monitor) come from Chromium's
    Web Bluetooth and Web Serial; Electron needs the device pickers below because it has no
    built-in chooser. They are attached to every webContents (the shell and the webview). */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, net } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, net, nativeTheme } = require("electron");
 const path = require("path"), fs = require("fs"), os = require("os"), crypto = require("crypto");
 
 const BASE = process.env.BERRYTWIN_URL || "https://berrytwin.netlify.app";
@@ -42,7 +42,7 @@ const isLocalOrigin = o => o === "file://" || (o || "").startsWith("file:");
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1360, height: 880, minWidth: 980, minHeight: 620, title: "BerryTwin", backgroundColor: "#fffafa",
+    width: 1360, height: 880, minWidth: 980, minHeight: 620, title: "BerryTwin", backgroundColor: nativeTheme.shouldUseDarkColors ? "#0b1220" : "#f8fafc",
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, webviewTag: true, backgroundThrottling: false }
   });
@@ -202,6 +202,8 @@ async function installUpdate(info) {
 
 ipcMain.handle("bt:installUpdate", (_e, info) => installUpdate(info).catch(err => dialog.showMessageBox(win, { type: "error", message: "Update failed", detail: err.message })));
 ipcMain.handle("bt:checkUpdate", () => checkInstaller(true));
+// Light / dark: the app screens and the dashboard share one theme ("auto" follows Windows/macOS).
+ipcMain.on("bt:theme", (_e, mode) => { nativeTheme.themeSource = mode === "light" || mode === "dark" ? mode : "system"; if (win) win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#0b1220" : "#f8fafc"); });
 
 /* ---------- menu ---------- */
 const toShell = (what, arg) => { if (!win) return; if (!win.webContents.getURL().includes("/ui/shell.html")) win.loadFile(SHELL_FILE, { hash: arg ? `${what}=${arg}` : what }); else win.webContents.send("bt:nav", what, arg); };

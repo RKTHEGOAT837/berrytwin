@@ -20,7 +20,7 @@ async function api(path, body, opts = {}) {
 function busy(b, on, t) { if (!b) return; if (on) { b.dataset.t = b.innerHTML; b.disabled = true; b.innerHTML = `<span class="spin"></span> ${t || ""}`; } else { b.disabled = false; b.innerHTML = b.dataset.t; } }
 
 function signIn() {
-  root.innerHTML = `<div class="auth-wrap"><div class="auth-card card" style="padding:28px">
+  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
     <a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin <span class="tag" style="margin-left:4px">Admin</span></a>
     <form id="f1" style="margin-top:20px"><h2>Admin sign-in</h2><p class="muted small">Only addresses on the admin list receive a code.</p>
       <div class="field"><label>Email</label><input id="em" type="email" required autocomplete="email"></div><button class="btn" style="width:100%">Email me a code</button></form>
@@ -40,7 +40,7 @@ function shell(title, inner, actions = "") {
   root.innerHTML = `<div class="shell"><aside class="side scroll"><a class="brand" href="#/"><img src="/assets/logo.svg" alt="">BerryTwin<span class="adm">Admin</span></a>
     ${NAV.map(([href, ic, l]) => `<a class="nl ${h === href ? "on" : ""}" href="${href}"><span class="ic">${icon(ic, 17)}</span>${l}</a>`).join("")}
     <div class="sp" style="flex:1"></div><div class="foot hide-m">${esc(whoami?.email)} · ${esc(whoami?.role)}<br><a href="#" id="so">Sign out</a> · <a href="/app/">App</a></div></aside>
-    <main class="main"><div class="topbar"><h1>${title}</h1>${actions}</div><div class="content"><div id="view">${inner}</div></div></main></div>`;
+    <main class="main"><div class="topbar"><h1>${title}</h1>${actions}<button class="theme-btn" data-theme-toggle type="button"></button></div><div class="content"><div id="view">${inner}</div></div></main></div>`;
   const so = $("#so"); if (so) so.onclick = async e => { e.preventDefault(); try { await api("/admin/signout", {}); } catch {} session = null; sessionStorage.removeItem("bt.admin"); render(); };
 }
 const spin = `<div class="empty"><span class="spin"></span></div>`;

@@ -488,6 +488,24 @@ const RELEASE_DEFAULT = {
 };
 
 let ORIGIN = "";
+async function releases() {
+  // Per platform, the newest version wins, from: built-in defaults, site/releases.json, admin portal.
+  const out = { ...RELEASE_DEFAULT };
+  for (const src of [await staticReleases(), (await get("sys/releases")) || {}]) {
+    for (const [k, v] of Object.entries(src || {})) {
+      if (v && typeof v === "object" && v.version && out[k] && out[k].version) { if (cmpVer(out[k].version, v.version) <= 0) out[k] = { ...out[k], ...v }; }
+      else out[k] = v;
+    }
+  }
+  return out;
+}
+async function staticReleases() {
+  // App versions published with the website (site/releases.json). Changing that file is a
+  // plain website update (GitHub Pages), so a new app release never needs a Netlify deploy.
+  // Anything set in the admin portal still wins.
+  try { const r = await fetch(ORIGIN + "/releases.json", { cache: "no-store" }); if (r.ok) return await r.json(); } catch {}
+  return {};
+}
 async function staticFirmware() {
   // Firmware that ships with the website (site/firmware/stable.json), so berries can
   // update before anyone has uploaded a build through the admin portal.
@@ -538,7 +556,7 @@ async function route(req, url, path, method, body, context) {
   if (method === "POST" && path === "/admin/auth/verify") return authVerify(body, req, true);
 
   if (method === "GET" && path === "/app/latest") {
-    const rel = { ...RELEASE_DEFAULT, ...((await get("sys/releases")) || {}) };
+    const rel = await releases();
     const plat = clean(url.searchParams.get("platform"), 16) || "web";
     const running = clean(url.searchParams.get("v"), 20);
     const r = rel[plat] || rel.web;
@@ -714,7 +732,7 @@ async function route(req, url, path, method, body, context) {
   if (path === "/me" && method === "GET") {
     const slots = await kitSlots(me);
     const devs = await devicesOf(email);
-    const rel = { ...RELEASE_DEFAULT, ...((await get("sys/releases")) || {}) };
+    const rel = await releases();
     return json(200, { ok: true, account: publicAcct(me), slots, paired: devs.length,
                        notice: rel.notice || null, admin: !!(await isAdmin(email)) });
   }
@@ -975,7 +993,7 @@ async function adminRoute(req, url, path, method, body) {
     return json(200, { ok: true, version: VERSION, users: accts.length, berries: devs.length, paired, online,
       trips: trips.length, tickets_open: open, mails_sent: mails,
       mailer: { configured: !!(env("BREVO_API_KEY") && env("BREVO_SENDER_EMAIL")), sender_set: !!env("BREVO_SENDER_EMAIL"), support_set: !!env("BERRYTWIN_SUPPORT_EMAIL") },
-      firmware: await latestFirmware("stable"), releases: { ...RELEASE_DEFAULT, ...((await get("sys/releases")) || {}) } });
+      firmware: await latestFirmware("stable"), releases: await releases() });
   }
   if (path === "/admin/users" && method === "GET") {
     const out = [];

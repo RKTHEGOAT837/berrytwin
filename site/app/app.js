@@ -110,7 +110,7 @@ const COLORS = ["#be123c", "#2563eb", "#0d9488", "#d97706", "#7c3aed", "#0891b2"
 function signOutLocal() { session = null; me = null; store.del("session"); store.del("me"); render(); }
 
 function viewSignIn() {
-  root.innerHTML = `<div class="auth-wrap"><div class="auth-card card" style="padding:28px">
+  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
     <a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <div id="step1" style="margin-top:22px">
       <h2>Sign in</h2>
@@ -174,7 +174,7 @@ function shell(title, inner, actions = "") {
       <div class="foot hide-m">${DEMO ? "Simulation · made-up data" : esc(me?.email || "")}<br>v${RUNNING} · ${PLATFORM}</div>
     </aside>
     <main class="main">
-      <div class="topbar"><h1>${title}</h1>${actions}</div>
+      <div class="topbar"><h1>${title}</h1>${actions}<button class="theme-btn" data-theme-toggle type="button"></button></div>
       <div class="content"><div id="banners"></div>
       <div id="view">${inner}</div></div>
     </main></div>`;
@@ -196,7 +196,7 @@ async function checkAppUpdate() {
     const j = await api("/app/latest?platform=" + PLATFORM + "&v=" + encodeURIComponent(RUNNING), { noSignout: true });
     updateInfo = j; notice = j.notice;
     if (j.required) {
-      root.innerHTML = `<div class="auth-wrap"><div class="auth-card card center" style="padding:32px"><div class="ic-circle lg acc">${icon("download", 24)}</div>
+      root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px"><div class="ic-circle lg acc">${icon("download", 24)}</div>
         <h2>Update required</h2><p class="muted">This version (${esc(RUNNING)}) is no longer supported. Please update to BerryTwin ${esc(j.latest)}.</p>
         <p class="small muted">${esc(j.notes || "")}</p><button class="btn lg" id="doUpd">Update now</button></div></div>`;
       $("#doUpd").onclick = () => doAppUpdate();
@@ -317,14 +317,14 @@ function simOnly() {
     <div class="row" style="justify-content:center"><a class="btn" href="/download/">${icon("download", 15)}Download the app</a><button class="btn ghost" id="sx">Keep exploring</button></div></div>`, (m, close) => $("#sx", m).onclick = close);
 }
 function viewIphoneOnly() {
-  root.innerHTML = `<div class="auth-wrap"><div class="auth-card card center" style="padding:32px;max-width:520px">
+  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px;max-width:520px">
     <a class="brand" href="/" style="justify-content:center"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <div class="ic-circle lg" style="margin-top:22px">${icon("smartphone", 24)}</div><h2>This web app is for iPhone</h2>
     <p class="muted">Open <b>berrytwin.netlify.app/iphone</b> in Safari on your iPhone and add it to your Home Screen. On other devices, use the Android, Windows or Mac app.</p>
     <div class="row" style="justify-content:center"><a class="btn" href="/download/">Downloads</a><a class="btn ghost" href="/app/">Try the simulation</a></div></div></div>`;
 }
 function viewIphoneInstall(cont) {
-  root.innerHTML = `<div class="auth-wrap"><div class="auth-card card" style="padding:28px">
+  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
     <a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <h2 style="margin-top:18px">Add BerryTwin to your Home Screen</h2>
     <ol style="padding-left:20px;line-height:1.9;color:var(--text)"><li>Tap the <b>Share</b> button ${icon("share", 15)} at the bottom of Safari.</li><li>Scroll and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open BerryTwin from your Home Screen.</li></ol>
@@ -333,7 +333,7 @@ function viewIphoneInstall(cont) {
   $("#cont").onclick = () => { store.set("iphoneSkipInstall", true); cont(); };
 }
 function viewGate() {
-  root.innerHTML = `<div class="auth-wrap"><div class="auth-card card center" style="padding:32px;max-width:520px">
+  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px;max-width:520px">
     <a class="brand" href="/" style="justify-content:center"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <div class="ic-circle lg acc" style="margin-top:22px">${icon("smartphone", 24)}</div><h2>BerryTwin runs in the app</h2>
     <p class="muted">To connect real berries, record trips and see your data, download BerryTwin for Windows, Mac, Android or iPhone. Drivers use the BerryTwin Driver app.</p>
@@ -597,7 +597,7 @@ function driverCodeModal(t) {
 async function viewTrip(id, shared = false) {
   clearTimeout(window.__tripRefresh);
   if (!shared) shell("Trip", `<div class="empty"><span class="spin"></span></div>`);
-  else root.innerHTML = `<div class="main" style="font-size:14px"><div class="topbar"><a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a><h1 style="margin-left:14px;padding-left:14px;border-left:1px solid var(--line)">Trip report</h1></div><div class="content" style="margin:0 auto"><div id="view"><div class="empty"><span class="spin"></span></div></div></div></div>`;
+  else root.innerHTML = `<div class="main" style="font-size:14px"><div class="topbar"><a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a><h1 style="margin-left:14px;padding-left:14px;border-left:1px solid var(--line)">Trip report</h1><button class="theme-btn" data-theme-toggle type="button"></button></div><div class="content" style="margin:0 auto"><div id="view"><div class="empty"><span class="spin"></span></div></div></div></div>`;
   const rep = await api(shared ? "/share/" + id : "/trips/" + id, { noSignout: shared });
   const t = rep.trip, live = t.status === "live" && !shared;
   const lv = live ? await api(`/trips/${id}/live`).catch(() => null) : null;
@@ -805,7 +805,7 @@ let rendering = false;
 async function render() {
   const h = location.hash || "#/";
   const shared = h.match(/^#\/shared\/([0-9a-f]{20})/);
-  if (shared) { try { await viewTrip(shared[1], true); } catch (e) { root.innerHTML = `<div class="auth-wrap"><div class="card">${esc(e.message)}</div></div>`; } return; }
+  if (shared) { try { await viewTrip(shared[1], true); } catch (e) { root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="card">${esc(e.message)}</div></div>`; } return; }
   if (IPHONE_WRONG_DEVICE) return viewIphoneOnly();
   if (IPHONE_MODE && !STANDALONE && !store.get("iphoneSkipInstall")) return viewIphoneInstall(render);
   if (GATED) return viewGate();
@@ -832,6 +832,8 @@ async function render() {
   rendering = false;
 }
 window.addEventListener("hashchange", render);
+// Charts are drawn with the theme colours, so redraw the page when the theme changes.
+window.addEventListener("bt-theme", () => { if (document.querySelector("#view canvas")) render(); });
 window.addEventListener("online", () => tracker.flush());
 
 (async () => {

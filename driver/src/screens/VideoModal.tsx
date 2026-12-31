@@ -4,12 +4,13 @@ import React, { useRef, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Modal, StyleSheet, Text, View } from "react-native";
 import { ResizeMode, Video } from "expo-av";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { C, POSTER_URL, VIDEO_URL } from "../theme";
+import { POSTER_URL, VIDEO_URL, useC } from "../theme";
 import { useT } from "../i18n";
 import { Btn } from "../ui";
 
 export default function VideoModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
+  const C = useC();
   const [loading, setLoading] = useState(true);
   const asked = useRef(false);
   const fail = () => {

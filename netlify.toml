@@ -1,5 +1,8 @@
 [build]
-  publish = "site"
+  # The website itself lives on GitHub Pages (built from site/ by .github/workflows/pages.yml)
+  # and is served here through the proxy rules below, so website updates cost no Netlify
+  # credits. This Netlify project only runs the server (/api/*) and holds a 404 page.
+  publish = "netlify/public"
   functions = "netlify/functions"
   command = ""
 
@@ -23,3 +26,113 @@
   for = "/firmware/*"
   [headers.values]
     Cache-Control = "public, max-age=300"
+
+# ---- website: proxied from GitHub Pages (never /api) ----
+[[redirects]]
+  from = "/"
+  to = "https://rkthegoat837.github.io/berrytwin/"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/build.json"
+  to = "https://rkthegoat837.github.io/berrytwin/build.json"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/favicon.png"
+  to = "https://rkthegoat837.github.io/berrytwin/favicon.png"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/index.html"
+  to = "https://rkthegoat837.github.io/berrytwin/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/releases.json"
+  to = "https://rkthegoat837.github.io/berrytwin/releases.json"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin/*"
+  to = "https://rkthegoat837.github.io/berrytwin/admin/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/app/*"
+  to = "https://rkthegoat837.github.io/berrytwin/app/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/application/*"
+  to = "https://rkthegoat837.github.io/berrytwin/application/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/assets/*"
+  to = "https://rkthegoat837.github.io/berrytwin/assets/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/download/*"
+  to = "https://rkthegoat837.github.io/berrytwin/download/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/driver/*"
+  to = "https://rkthegoat837.github.io/berrytwin/driver/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/firmware/*"
+  to = "https://rkthegoat837.github.io/berrytwin/firmware/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/iphone/*"
+  to = "https://rkthegoat837.github.io/berrytwin/iphone/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/legal/*"
+  to = "https://rkthegoat837.github.io/berrytwin/legal/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/media/*"
+  to = "https://rkthegoat837.github.io/berrytwin/media/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/support/*"
+  to = "https://rkthegoat837.github.io/berrytwin/support/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/vendor/*"
+  to = "https://rkthegoat837.github.io/berrytwin/vendor/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/pages/*"
+  to = "https://rkthegoat837.github.io/berrytwin/pages/:splat"
+  status = 200
+  force = true
+

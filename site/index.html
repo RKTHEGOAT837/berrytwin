@@ -8,6 +8,7 @@
 <link rel="manifest" href="/app/manifest.webmanifest">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="BerryTwin — produce transit monitoring"><meta property="og:image" content="/assets/logo-512.png">
+<script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/bt.css">
 </head>
 <body>
@@ -17,6 +18,7 @@
     <a href="#how">How it works</a><a href="#product">Product</a><a href="#app">App</a>
     <a href="#who">Who it's for</a><a href="/download/">Download</a><a href="/app/#/help">Setup video</a><a href="/support/">Support</a>
   </nav>
+  <button class="theme-btn" data-theme-toggle type="button"></button>
   <a class="btn ghost sm hide-m" href="/app/">Live simulation</a>
   <a class="btn sm hide-m" href="/download/">Download the app</a>
   <button class="menu-btn" onclick="nav.classList.toggle('open')" aria-label="Menu"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
@@ -68,10 +70,10 @@
 
 <section class="s" id="product"><div class="wrap">
   <div class="grid g2" style="align-items:center;gap:56px">
-    <div class="card" style="padding:18px;overflow:hidden;background:linear-gradient(180deg,#fff,#f8fafc)">
+    <div class="card" style="padding:18px;overflow:hidden;background:linear-gradient(180deg,var(--surface),var(--bg))">
       <img src="/assets/berry-3d.webp" alt="BerryTwin final print design: red strawberry body with green calyx lid" style="max-width:420px;margin:0 auto;width:100%">
       <div class="grid g2" style="gap:12px;margin-top:12px">
-        <figure style="margin:0"><img src="/assets/berry-3d-top.webp" alt="Top view: calyx lid with the soft pressure button" style="border:1px solid var(--line);border-radius:8px;background:#fff"><figcaption class="tiny muted" style="margin-top:6px">Calyx lid with the soft pressure button</figcaption></figure>
+        <figure style="margin:0"><img src="/assets/berry-3d-top.webp" alt="Top view: calyx lid with the soft pressure button" style="border:1px solid var(--line);border-radius:8px;background:var(--surface)"><figcaption class="tiny muted" style="margin-top:6px">Calyx lid with the soft pressure button</figcaption></figure>
         <figure style="margin:0"><img src="/assets/berry-cutaway.svg" alt="Cut-away drawing showing the sensors, battery and lid pressure sensor" style="border:1px solid var(--line);border-radius:8px"><figcaption class="tiny muted" style="margin-top:6px">What's inside</figcaption></figure>
       </div>
       <p class="tiny muted" style="margin:10px 0 0">Rendered from the final print files (red and green PETG, green TPU button).</p></div>

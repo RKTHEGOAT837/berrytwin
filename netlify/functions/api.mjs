@@ -1397,6 +1397,25 @@ var RELEASE_DEFAULT = {
   notice: null
 };
 var ORIGIN = "";
+async function releases() {
+  const out = { ...RELEASE_DEFAULT };
+  for (const src of [await staticReleases(), await get("sys/releases") || {}]) {
+    for (const [k, v] of Object.entries(src || {})) {
+      if (v && typeof v === "object" && v.version && out[k] && out[k].version) {
+        if (cmpVer(out[k].version, v.version) <= 0) out[k] = { ...out[k], ...v };
+      } else out[k] = v;
+    }
+  }
+  return out;
+}
+async function staticReleases() {
+  try {
+    const r = await fetch(ORIGIN + "/releases.json", { cache: "no-store" });
+    if (r.ok) return await r.json();
+  } catch {
+  }
+  return {};
+}
 async function staticFirmware() {
   try {
     const r = await fetch(ORIGIN + "/firmware/stable.json", { cache: "no-store" });
@@ -1449,7 +1468,7 @@ async function route(req, url, path, method, body, context) {
   if (method === "POST" && path === "/admin/auth/request") return authRequest(body, req, true);
   if (method === "POST" && path === "/admin/auth/verify") return authVerify(body, req, true);
   if (method === "GET" && path === "/app/latest") {
-    const rel = { ...RELEASE_DEFAULT, ...await get("sys/releases") || {} };
+    const rel = await releases();
     const plat = clean(url.searchParams.get("platform"), 16) || "web";
     const running = clean(url.searchParams.get("v"), 20);
     const r = rel[plat] || rel.web;
@@ -1678,7 +1697,7 @@ async function route(req, url, path, method, body, context) {
   if (path === "/me" && method === "GET") {
     const slots = await kitSlots(me);
     const devs = await devicesOf(email);
-    const rel = { ...RELEASE_DEFAULT, ...await get("sys/releases") || {} };
+    const rel = await releases();
     return json(200, {
       ok: true,
       account: publicAcct(me),
@@ -2056,7 +2075,7 @@ async function adminRoute(req, url, path, method, body) {
       mails_sent: mails,
       mailer: { configured: !!(env("BREVO_API_KEY") && env("BREVO_SENDER_EMAIL")), sender_set: !!env("BREVO_SENDER_EMAIL"), support_set: !!env("BERRYTWIN_SUPPORT_EMAIL") },
       firmware: await latestFirmware("stable"),
-      releases: { ...RELEASE_DEFAULT, ...await get("sys/releases") || {} }
+      releases: await releases()
     });
   }
   if (path === "/admin/users" && method === "GET") {

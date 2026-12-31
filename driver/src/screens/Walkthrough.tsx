@@ -2,20 +2,23 @@
 import React, { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { C } from "../theme";
+import { Palette, useC, useStyles } from "../theme";
 import { Key, useT } from "../i18n";
 import { Btn, Icon, IconName, LangChips } from "../ui";
 import VideoModal from "./VideoModal";
 
-const STEPS: { icon: IconName; title: Key; body: Key; fg: string; bg: string }[] = [
-  { icon: "wifi", title: "w1t", body: "w1b", fg: C.berry, bg: C.soft },
-  { icon: "key", title: "w2t", body: "w2b", fg: C.warn, bg: C.warnBg },
-  { icon: "map-pin", title: "w3t", body: "w3b", fg: C.info, bg: C.infoBg },
-  { icon: "check-circle", title: "w4t", body: "w4b", fg: C.ok, bg: C.okBg }
+type Tone = { fg: keyof Palette; bg: keyof Palette };
+const STEPS: ({ icon: IconName; title: Key; body: Key } & Tone)[] = [
+  { icon: "wifi", title: "w1t", body: "w1b", fg: "berry", bg: "soft" },
+  { icon: "key", title: "w2t", body: "w2b", fg: "warn", bg: "warnBg" },
+  { icon: "map-pin", title: "w3t", body: "w3b", fg: "info", bg: "infoBg" },
+  { icon: "check-circle", title: "w4t", body: "w4b", fg: "ok", bg: "okBg" }
 ];
 
 export default function Walkthrough({ onDone }: { onDone: () => void }) {
   const { t } = useT();
+  const C = useC();
+  const s = useStyles(makeStyles);
   const [i, setI] = useState(0);
   const [video, setVideo] = useState(false);
   const st = STEPS[i];
@@ -30,8 +33,8 @@ export default function Walkthrough({ onDone }: { onDone: () => void }) {
         </View>
         <LangChips />
         <View style={s.pic}>
-          <View style={[s.ring, { backgroundColor: st.bg }]}>
-            <Icon name={st.icon} size={64} color={st.fg} width={1.5} />
+          <View style={[s.ring, { backgroundColor: C[st.bg] as string }]}>
+            <Icon name={st.icon} size={64} color={C[st.fg] as string} width={1.5} />
           </View>
         </View>
         <Text style={s.step}>{i + 1} / {STEPS.length}</Text>
@@ -51,7 +54,7 @@ export default function Walkthrough({ onDone }: { onDone: () => void }) {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg },
   scroll: { padding: 20, paddingBottom: 40 },
   top: { flexDirection: "row", alignItems: "center", marginBottom: 18, minHeight: 44 },

@@ -4,52 +4,61 @@
 import React, { useRef, useState } from "react";
 import { FlatList, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, SafeAreaView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Icon, IconName } from "./Icon";
+import { Palette, useC, useStyles } from "./theme";
 
-/* Design tokens — same as the website and desktop app. */
-export const C = {
-  ink: "#0f172a", text: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", line2: "#f1f5f9",
-  bg: "#f8fafc", card: "#ffffff", berry: "#be123c", dark: "#9f1239", soft: "#fff1f2",
-  ok: "#15803d", okBg: "#f0fdf4", warn: "#b45309", warnBg: "#fffbeb", bad: "#b91c1c", badBg: "#fef2f2",
-  info: "#1d4ed8", infoBg: "#eff6ff", lost: "#6d28d9", lostBg: "#f5f3ff",
-  leaf: "#15803d"   // legacy name for "ok"
-};
-
-type Slide = { key: string; title: string; body: string; art: () => React.ReactElement };
+type Slide = { key: string; title: string; body: string; art: React.ComponentType };
 
 /* ---------- illustrations: an icon in a soft tinted circle, plus a small detail ---------- */
-const Ring = ({ children, bg }: { children: React.ReactNode; bg: string }) => (
-  <View style={[a.ring, { backgroundColor: bg }]}>{children}</View>
-);
-const Chip = ({ icon, label, color = C.text }: { icon: IconName; label: string; color?: string }) => (
-  <View style={a.chip}><Icon name={icon} size={15} color={color} /><Text style={[a.chipT, { color }]}>{label}</Text></View>
-);
-const Chips = ({ children }: { children: React.ReactNode }) => <View style={a.chips}>{children}</View>;
+function Ring({ children, bg }: { children: React.ReactNode; bg: string }) {
+  const a = useStyles(makeArt);
+  return <View style={[a.ring, { backgroundColor: bg }]}>{children}</View>;
+}
+function Chip({ icon, label, color }: { icon: IconName; label: string; color?: string }) {
+  const C = useC();
+  const a = useStyles(makeArt);
+  const fg = color ?? C.text;
+  return <View style={a.chip}><Icon name={icon} size={15} color={fg} /><Text style={[a.chipT, { color: fg }]}>{label}</Text></View>;
+}
+function Chips({ children }: { children: React.ReactNode }) {
+  const a = useStyles(makeArt);
+  return <View style={a.chips}>{children}</View>;
+}
 
 function ArtIntro() {
+  const C = useC();
+  const a = useStyles(makeArt);
   return (<View style={a.col}>
     <Ring bg={C.soft}><Image source={require("../assets/icon.png")} style={{ width: 72, height: 72, borderRadius: 16 }} /></Ring>
     <Chips><Chip icon="activity" label="Knocks" /><Chip icon="thermometer" label="Temperature" /><Chip icon="package" label="Squeeze" /></Chips>
   </View>);
 }
 function ArtPair() {
+  const C = useC();
+  const a = useStyles(makeArt);
   return (<View style={a.col}>
     <Ring bg={C.infoBg}><Icon name="bluetooth" size={56} color={C.info} width={1.5} /></Ring>
     <Chips><Chip icon="key" label="Kit code" /><Chip icon="clock" label="Hold BOOT 2 s" /><Chip icon="check" label="Pair" color={C.ok} /></Chips>
   </View>);
 }
 function ArtTrip() {
+  const C = useC();
+  const a = useStyles(makeArt);
   return (<View style={a.col}>
     <Ring bg={C.warnBg}><Icon name="truck" size={56} color={C.warn} width={1.5} /></Ring>
     <View style={a.code}><Text style={a.codeK}>Driver code</Text><Text style={a.codeT}>K7P2QX</Text></View>
   </View>);
 }
 function ArtLive() {
+  const C = useC();
+  const a = useStyles(makeArt);
   return (<View style={a.col}>
     <Ring bg={C.okBg}><Icon name="map-pin" size={56} color={C.ok} width={1.5} /></Ring>
     <Chips><Chip icon="refresh" label="Every 8 min" /><Chip icon="smartphone" label="Driver GPS" /><Chip icon="wifi-off" label="Hotspot lost" color={C.lost} /></Chips>
   </View>);
 }
 function ArtReports() {
+  const C = useC();
+  const a = useStyles(makeArt);
   return (<View style={a.col}>
     <Ring bg={C.soft}><Icon name="bar-chart" size={56} color={C.berry} width={1.5} /></Ring>
     <Chips><Chip icon="map-pin" label="Knock map" /><Chip icon="thermometer" label="Graphs" /><Chip icon="bell" label="Alerts" /></Chips>
@@ -71,6 +80,8 @@ export const SLIDES: Slide[] = [
 
 export default function Walkthrough({ onDone, onVideo }: { onDone: () => void; onVideo: () => void }) {
   const { width } = useWindowDimensions();
+  const C = useC();
+  const s = useStyles(makeStyles);
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
   const last = i === SLIDES.length - 1;
@@ -85,10 +96,10 @@ export default function Walkthrough({ onDone, onVideo }: { onDone: () => void; o
         <View style={s.brandRow}><Image source={require("../assets/icon.png")} style={s.logo} /><Text style={s.brand}>BerryTwin</Text></View>
         {!last && <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button"><Text style={s.skip}>Skip</Text></Pressable>}</View>
       <FlatList ref={list} data={SLIDES} keyExtractor={x => x.key} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScroll} getItemLayout={(_, n) => ({ length: width, offset: width * n, index: n })}
+        onMomentumScrollEnd={onScroll} extraData={C} getItemLayout={(_, n) => ({ length: width, offset: width * n, index: n })}
         renderItem={({ item, index }) => (
           <View style={[s.slide, { width }]}>
-            <View style={s.art}>{item.art()}</View>
+            <View style={s.art}><item.art /></View>
             <Text style={s.step}>Step {index + 1} of {SLIDES.length}</Text>
             <Text style={s.h}>{item.title}</Text>
             <Text style={s.p}>{item.body}</Text>
@@ -109,7 +120,7 @@ export default function Walkthrough({ onDone, onVideo }: { onDone: () => void; o
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingTop: 14, height: 58 },
   brandRow: { flexDirection: "row", alignItems: "center" },
@@ -126,15 +137,15 @@ const s = StyleSheet.create({
   btn: { backgroundColor: C.berry, minHeight: 50, borderRadius: 6, alignItems: "center", justifyContent: "center", marginTop: 8 },
   btnPressed: { backgroundColor: C.dark },
   btnRow: { flexDirection: "row", alignItems: "center" },
-  btnGhost: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line }, btnT: { color: "#fff", fontWeight: "600", fontSize: 16 }
+  btnGhost: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line }, btnT: { color: "#fff", fontWeight: "600", fontSize: 16 }
 });
-const a = StyleSheet.create({
+const makeArt = (C: Palette) => StyleSheet.create({
   col: { alignItems: "center" },
   ring: { width: 136, height: 136, borderRadius: 68, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: 22, gap: 8 },
-  chip: { flexDirection: "row", alignItems: "center", backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 6 },
+  chip: { flexDirection: "row", alignItems: "center", backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 6 },
   chipT: { fontSize: 13, fontWeight: "500", marginLeft: 6 },
-  code: { marginTop: 22, alignItems: "center", backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 22, paddingVertical: 10 },
+  code: { marginTop: 22, alignItems: "center", backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 22, paddingVertical: 10 },
   codeK: { fontSize: 11, fontWeight: "600", color: C.muted, letterSpacing: 0.6, textTransform: "uppercase" },
   codeT: { fontSize: 24, fontWeight: "600", color: C.ink, letterSpacing: 5, marginTop: 2, fontVariant: ["tabular-nums"] }
 });

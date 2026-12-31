@@ -4,7 +4,7 @@ import { Alert, AppState, Image, Linking, Pressable, RefreshControl, ScrollView,
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { C, R, hhmm, toMs } from "../theme";
+import { Palette, R, hhmm, toMs, useC, useStyles } from "../theme";
 import { LANGS, useT } from "../i18n";
 import { Btn, Card, Dot, Icon, IconName, Pill } from "../ui";
 import { ApiError, Dev, TripResp, bleHeartbeat, cachedTrip, fetchTrip, isTripOver, leave, uploadRows } from "../api";
@@ -20,6 +20,8 @@ type Gps = Awaited<ReturnType<typeof gpsStatus>>;
 
 export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "left") => void; onHelp: () => void }) {
   const { t, lang, setLang } = useT();
+  const C = useC();
+  const s = useStyles(makeStyles);
   const [data, setData] = useState<TripResp | null>(null);
   const [skew, setSkew] = useState(0);              // phone clock minus server clock
   const [fetchedAt, setFetchedAt] = useState<number | null>(null);
@@ -211,7 +213,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         </Pressable>
         <Pressable onPress={onHelp} style={s.round} accessibilityRole="button" accessibilityLabel={t("help")}><Icon name="help" size={22} color={C.text} /></Pressable>
       </View>
-      <ScrollView contentContainerStyle={s.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.berry]} tintColor={C.berry} />}>
+      <ScrollView contentContainerStyle={s.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.berry]} tintColor={C.berry} progressBackgroundColor={C.card} />}>
         {/* trip */}
         <Card style={s.tripCard}>
           <Text style={s.tripK}>{t("trip")}</Text>
@@ -231,7 +233,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         {/* route recording */}
         <Card style={gpsOk ? undefined : { backgroundColor: C.badBg, borderColor: C.badLine }}>
           <View style={s.row}>
-            <View style={[s.badge, { backgroundColor: gpsOk ? C.okBg : "#fff" }]}><Icon name="map-pin" size={24} color={gpsOk ? C.ok : C.bad} /></View>
+            <View style={[s.badge, { backgroundColor: gpsOk ? C.okBg : C.card }]}><Icon name="map-pin" size={24} color={gpsOk ? C.ok : C.bad} /></View>
             <Text style={[s.big, { flex: 1 }]}>{gpsOk ? t("recording") : t("gpsOff")}</Text>
             <Dot color={gpsOk ? C.ok : C.bad} />
           </View>
@@ -292,7 +294,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         <Card style={s.rowCard}>
           <Icon name="sun" size={22} color={C.muted} />
           <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }]}>{t("keepAwake")}</Text>
-          <Switch value={awake} onValueChange={setAwake} trackColor={{ true: C.ok, false: C.line }} thumbColor="#fff" />
+          <Switch value={awake} onValueChange={setAwake} trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
         </Card>
         <Btn kind="danger" icon="log-out" title={t("endTrip")} onPress={endTrip} style={{ marginTop: 6, marginBottom: 30 }} />
       </ScrollView>
@@ -300,30 +302,39 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
   );
 }
 
-const IconLine = ({ icon, children, style, color = C.muted }: { icon: IconName; children: React.ReactNode; style?: any; color?: string }) => (
-  <View style={[s.row, { marginTop: 8 }]}>
-    <View style={{ marginRight: 10 }}><Icon name={icon} size={20} color={color} /></View>
-    <Text style={[style, { marginTop: 0, flexShrink: 1 }]}>{children}</Text>
-  </View>
-);
+function IconLine({ icon, children, style, color }: { icon: IconName; children: React.ReactNode; style?: any; color?: string }) {
+  const C = useC();
+  const s = useStyles(makeStyles);
+  return (
+    <View style={[s.row, { marginTop: 8 }]}>
+      <View style={{ marginRight: 10 }}><Icon name={icon} size={20} color={color ?? C.muted} /></View>
+      <Text style={[style, { marginTop: 0, flexShrink: 1 }]}>{children}</Text>
+    </View>
+  );
+}
 
-const Stat = ({ k, v, warn }: { k: string; v: React.ReactNode; warn?: boolean }) => (
-  <View style={s.stat}>
-    {typeof v === "string" ? <Text style={[s.statV, warn && { color: C.warn }]}>{v}</Text> : <View style={{ height: 32, justifyContent: "center" }}>{v}</View>}
-    <Text style={s.statK}>{k}</Text>
-  </View>
-);
+function Stat({ k, v, warn }: { k: string; v: React.ReactNode; warn?: boolean }) {
+  const C = useC();
+  const s = useStyles(makeStyles);
+  return (
+    <View style={s.stat}>
+      {typeof v === "string" ? <Text style={[s.statV, warn && { color: C.warn }]}>{v}</Text> : <View style={{ height: 32, justifyContent: "center" }}>{v}</View>}
+      <Text style={s.statK}>{k}</Text>
+    </View>
+  );
+}
 
-const s = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg },
-  head: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: C.line, backgroundColor: "#fff" },
+  head: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.card },
   logo: { width: 34, height: 34, borderRadius: 8, marginRight: 10 },
   brand: { flex: 1, fontSize: 18, fontWeight: "600", color: C.ink, letterSpacing: -0.3 },
-  round: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", marginLeft: 8, backgroundColor: "#fff" },
-  langBtn: { flexDirection: "row", alignItems: "center", height: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: C.line, backgroundColor: "#fff" },
+  round: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", marginLeft: 8, backgroundColor: C.card },
+  langBtn: { flexDirection: "row", alignItems: "center", height: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   langT: { fontSize: 16, fontWeight: "600", color: C.text, marginLeft: 6 },
   scroll: { padding: 16, paddingBottom: 40 },
-  tripCard: { backgroundColor: C.ink, borderColor: C.ink, padding: 18 },
+  // Always a dark slate card with light text: slate-900 on light, a raised slate-800 on dark.
+  tripCard: { backgroundColor: C.isDark ? "#1e293b" : C.ink, borderColor: C.isDark ? "#334155" : C.ink, padding: 18 },
   tripK: { color: "#94a3b8", fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.8 },
   tripName: { color: "#fff", fontSize: 24, fontWeight: "700", marginTop: 4, letterSpacing: -0.4 },
   route: { color: "#e2e8f0", fontSize: 19, fontWeight: "600" },
@@ -336,7 +347,7 @@ const s = StyleSheet.create({
   line: { fontSize: 17, color: C.text, marginTop: 6 },
   b: { fontWeight: "700", color: C.ink },
   warnBox: { flexDirection: "row", alignItems: "flex-start", backgroundColor: C.warnBg, borderWidth: 1, borderColor: C.warnLine, borderRadius: R, padding: 12, marginTop: 12 },
-  warn: { flex: 1, color: "#78350f", fontSize: 16, fontWeight: "600", marginLeft: 10, lineHeight: 22 },
+  warn: { flex: 1, color: C.isDark ? C.warn : "#78350f", fontSize: 16, fontWeight: "600", marginLeft: 10, lineHeight: 22 },
   tip: { fontSize: 17, color: C.text, lineHeight: 26, marginTop: 12 },
   section: { fontSize: 19, fontWeight: "700", color: C.ink, letterSpacing: -0.3 },
   count: { fontSize: 15, fontWeight: "600", color: C.muted, backgroundColor: C.line2, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 2, overflow: "hidden" },

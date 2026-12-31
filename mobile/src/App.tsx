@@ -12,12 +12,13 @@ import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { handle as bleHandle } from "./ble";
 import { startTracking, stopTracking } from "./gps";
-import Walkthrough, { C } from "./Walkthrough";
+import Walkthrough from "./Walkthrough";
+import { Palette, useC, useStyles } from "./theme";
 import VideoScreen from "./VideoScreen";
 import { Icon } from "./Icon";
 
 const BASE: string = (Constants.expoConfig?.extra as any)?.base || "https://berrytwin.netlify.app";
-const VERSION: string = Constants.expoConfig?.version || "2.1.0";
+const VERSION: string = Constants.expoConfig?.version || "2.1.1";
 const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
 const REFRESH_MS = 8 * 60 * 1000;               // same 8-minute cadence as the berries and the web app
 const SEEN_KEY = "bt.walkthrough.v1";
@@ -36,7 +37,7 @@ async function checkOta(manual = false): Promise<string> {
 /* Runs in the page before it loads. Tells the web app it is inside the owner app and, on
    Android, reports whether the page is scrolled to the top so pull-to-refresh only starts
    there (the web app scrolls inside elements as well as the window). */
-const INJECT = `window.__btNativeInfo = ${JSON.stringify({ platform: PLATFORM, version: VERSION, apiBase: "", app: "owner" })};
+const inject = (scheme: "light" | "dark") => `window.__btNativeInfo = ${JSON.stringify({ platform: PLATFORM, version: VERSION, apiBase: "", app: "owner", colorScheme: scheme })};
 (function(){ var last = null;
   function report(e){ var t = e && e.target && e.target !== document ? e.target : null;
     var top = (document.scrollingElement ? document.scrollingElement.scrollTop : window.scrollY) <= 0 && (!t || !t.scrollTop || t.scrollTop <= 0);
@@ -45,6 +46,12 @@ const INJECT = `window.__btNativeInfo = ${JSON.stringify({ platform: PLATFORM, v
 })(); true;`;
 
 export default function App() {
+  // Follows the phone's light/dark setting, live. The web app follows it too through
+  // prefers-color-scheme (the WebView reports the app's theme; nothing is force-darkened).
+  const C = useC();
+  const s = useStyles(makeStyles);
+  const scheme = C.isDark ? "dark" : "light";
+  const bar = C.isDark ? "light-content" : "dark-content";
   const web = useRef<WebView>(null);
   const [failed, setFailed] = useState(false);
   const [canBack, setCanBack] = useState(false);
@@ -81,6 +88,8 @@ export default function App() {
     });
     return () => back.remove();
   }, [canBack, guide, video]);
+  // Tell an already loaded page when the phone's theme changes (it also sees prefers-color-scheme change).
+  useEffect(() => { push({ event: "colorScheme", scheme }); }, [scheme, push]);
 
   const onMessage = async (e: WebViewMessageEvent) => {
     let msg: any; try { msg = JSON.parse(e.nativeEvent.data); } catch { return; }
@@ -104,7 +113,7 @@ export default function App() {
     }
   };
 
-  if (seen === null) return <View style={s.center}><ActivityIndicator color={C.berry} size="large" /></View>;
+  if (seen === null) return <View style={s.center}><StatusBar barStyle={bar} backgroundColor={C.bg} /><ActivityIndicator color={C.berry} size="large" /></View>;
   const videoModal = (
     <Modal visible={video} animationType="slide" onRequestClose={() => setVideo(false)} supportedOrientations={["portrait", "landscape"]}>
       <VideoScreen base={BASE} onClose={() => setVideo(false)} />
@@ -112,13 +121,13 @@ export default function App() {
   );
   // First run: the walkthrough comes before the web app loads.
   if (!seen) return (<>
-    <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
+    <StatusBar barStyle={bar} backgroundColor={C.bg} />
     <Walkthrough onDone={finishGuide} onVideo={() => setVideo(true)} />
     {videoModal}
   </>);
 
   if (failed) return (
-    <SafeAreaView style={s.center}><View style={s.ring}><Icon name="wifi-off" size={36} color={C.muted} /></View><Text style={s.h}>You're offline</Text>
+    <SafeAreaView style={s.center}><StatusBar barStyle={bar} backgroundColor={C.bg} /><View style={s.ring}><Icon name="wifi-off" size={36} color={C.muted} /></View><Text style={s.h}>You're offline</Text>
       <Text style={s.p}>Your berries keep logging on their own and sync later.</Text>
       <Pressable style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.dark }]} onPress={() => { setFailed(false); }}><View style={s.btnRow}><Icon name="refresh" size={18} color="#fff" /><Text style={[s.btnT, { marginLeft: 8 }]}>Try again</Text></View></Pressable>
       <Pressable style={[s.btn, s.btnGhost]} onPress={() => setVideo(true)}><View style={s.btnRow}><Icon name="play" size={18} color={C.ink} /><Text style={[s.btnT, { color: C.ink, marginLeft: 8 }]}>Setup video</Text></View></Pressable>
@@ -127,7 +136,9 @@ export default function App() {
   );
 
   const webview = (
-    <WebView ref={web} source={{ uri: BASE + "/application/" }} injectedJavaScriptBeforeContentLoaded={INJECT}
+    <WebView ref={web} source={{ uri: BASE + "/application/" }} injectedJavaScriptBeforeContentLoaded={inject(scheme)}
+      style={{ flex: 1, backgroundColor: C.bg }} containerStyle={{ backgroundColor: C.bg }}
+      forceDarkOn={false} /* Android: never darken the page algorithmically; the site has its own dark theme */
       onMessage={onMessage} javaScriptEnabled domStorageEnabled geolocationEnabled nestedScrollEnabled
       pullToRefreshEnabled /* iOS; Android uses the RefreshControl below */
       startInLoadingState renderLoading={() => <View style={s.center}><ActivityIndicator color={C.berry} size="large" /></View>}
@@ -139,10 +150,10 @@ export default function App() {
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
+      <StatusBar barStyle={bar} backgroundColor={C.bg} />
       {Platform.OS === "android" ? (
         <ScrollView contentContainerStyle={{ flex: 1 }} scrollEnabled={false} nestedScrollEnabled
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} enabled={atTop} colors={[C.berry]} />}>
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} enabled={atTop} colors={[C.berry]} progressBackgroundColor={C.card} />}>
           {webview}
         </ScrollView>
       ) : webview}
@@ -156,7 +167,7 @@ export default function App() {
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const makeStyles = (C: Palette) => StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg, padding: 24 },
   ring: { width: 76, height: 76, borderRadius: 38, backgroundColor: C.line2, alignItems: "center", justifyContent: "center", marginBottom: 12 },
   h: { fontSize: 22, fontWeight: "600", color: C.ink, marginTop: 4, letterSpacing: -0.3 },
@@ -164,7 +175,7 @@ const s = StyleSheet.create({
   btn: { backgroundColor: C.berry, minWidth: 220, minHeight: 48, paddingHorizontal: 22, borderRadius: 6, marginTop: 8, alignItems: "center", justifyContent: "center" },
   btnRow: { flexDirection: "row", alignItems: "center" },
   btnT: { color: "#fff", fontWeight: "600", fontSize: 15 },
-  btnGhost: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line },
-  help: { position: "absolute", left: 14, bottom: 22, width: 40, height: 40, borderRadius: 20, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line,
+  btnGhost: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  help: { position: "absolute", left: 14, bottom: 22, width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line,
     alignItems: "center", justifyContent: "center", elevation: 3, shadowColor: "#0f172a", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }
 });
