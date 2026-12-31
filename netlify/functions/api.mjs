@@ -1,3 +1,19 @@
+var __defProp = Object.defineProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// node_modules/@netlify/blobs/dist/main.js
+var main_exports = {};
+__export(main_exports, {
+  connectLambda: () => connectLambda,
+  getDeployStore: () => getDeployStore,
+  getStore: () => getStore,
+  listStores: () => listStores,
+  setEnvironmentContext: () => setEnvironmentContext
+});
+
 // node_modules/@netlify/runtime-utils/dist/main.js
 var getString = (input) => typeof input === "string" ? input : JSON.stringify(input);
 var base64Decode = globalThis.Buffer ? (input) => Buffer.from(input, "base64").toString() : (input) => atob(input);
@@ -45,6 +61,10 @@ var getEnvironmentContext = () => {
   } catch {
   }
   return {};
+};
+var setEnvironmentContext = (context) => {
+  const encodedContext = base64Encode(JSON.stringify(context));
+  getEnvironment().set("NETLIFY_BLOBS_CONTEXT", encodedContext);
 };
 var MissingBlobsEnvironmentError = class extends Error {
   constructor(requiredProperties) {
@@ -136,6 +156,7 @@ var BlobsConsistencyError = class extends Error {
     this.name = "BlobsConsistencyError";
   }
 };
+var REGION_AUTO = "auto";
 var regions = {
   "us-east-1": true,
   "us-east-2": true,
@@ -342,6 +363,17 @@ var getClientOptions = (options, contextOverride) => {
 };
 
 // node_modules/@netlify/blobs/dist/main.js
+var connectLambda = (event) => {
+  const rawData = base64Decode(event.blobs);
+  const data = JSON.parse(rawData);
+  const environmentContext = {
+    deployID: event.headers["x-nf-deploy-id"],
+    edgeURL: data.url,
+    siteID: event.headers["x-nf-site-id"],
+    token: data.token
+  };
+  setEnvironmentContext(environmentContext);
+};
 var LEGACY_STORE_INTERNAL_PREFIX = "netlify-internal/legacy-namespace/";
 var STATUS_OK = 200;
 var STATUS_PRE_CONDITION_FAILED = 412;
@@ -753,6 +785,29 @@ var Store = class _Store {
     };
   }
 };
+var getDeployStore = (input = {}, options) => {
+  const context = getEnvironmentContext();
+  const mergedOptions = typeof input === "string" ? { ...options, name: input } : input;
+  const deployID = mergedOptions.deployID ?? context.deployID;
+  if (!deployID) {
+    throw new MissingBlobsEnvironmentError(["deployID"]);
+  }
+  const clientOptions = getClientOptions(mergedOptions, context);
+  if (!clientOptions.region) {
+    if (clientOptions.edgeURL || clientOptions.uncachedEdgeURL) {
+      if (!context.primaryRegion) {
+        throw new Error(
+          "When accessing a deploy store, the Netlify Blobs client needs to be configured with a region, and one was not found in the environment. To manually set the region, set the `region` property in the `getDeployStore` options. If you are using the Netlify CLI, you may have an outdated version; run `npm install -g netlify-cli@latest` to update and try again."
+        );
+      }
+      clientOptions.region = context.primaryRegion;
+    } else {
+      clientOptions.region = REGION_AUTO;
+    }
+  }
+  const client = new Client(clientOptions);
+  return new Store({ client, deployID, name: mergedOptions.name });
+};
 var getStore = (input, options) => {
   if (typeof input === "string") {
     const contextOverride = options?.siteID && options?.token ? { siteID: options?.siteID, token: options?.token } : void 0;
@@ -783,9 +838,67 @@ var getStore = (input, options) => {
     "The `getStore` method requires the name of the store as a string or as the `name` property of an options object"
   );
 };
+function listStores(options = {}) {
+  const context = getEnvironmentContext();
+  const clientOptions = getClientOptions(options, context);
+  const client = new Client(clientOptions);
+  const iterator = getListIterator(client, SITE_STORE_PREFIX);
+  if (options.paginate) {
+    return iterator;
+  }
+  return collectIterator(iterator).then((results) => ({ stores: results.flatMap((page) => page.stores) }));
+}
+var formatListStoreResponse = (stores) => stores.filter((store) => !store.startsWith(DEPLOY_STORE_PREFIX)).map((store) => store.startsWith(SITE_STORE_PREFIX) ? store.slice(SITE_STORE_PREFIX.length) : store);
+var getListIterator = (client, prefix) => {
+  const parameters = {
+    prefix
+  };
+  return {
+    [Symbol.asyncIterator]() {
+      let currentCursor = null;
+      let done = false;
+      return {
+        async next() {
+          if (done) {
+            return { done: true, value: void 0 };
+          }
+          const nextParameters = { ...parameters };
+          if (currentCursor !== null) {
+            nextParameters.cursor = currentCursor;
+          }
+          const res = await client.makeRequest({
+            method: "get",
+            parameters: nextParameters
+          });
+          if (res.status === 404) {
+            return { done: true, value: void 0 };
+          }
+          const page = await res.json();
+          if (page.next_cursor) {
+            currentCursor = page.next_cursor;
+          } else {
+            done = true;
+          }
+          return {
+            done: false,
+            value: {
+              ...page,
+              stores: formatListStoreResponse(page.stores)
+            }
+          };
+        }
+      };
+    }
+  };
+};
 
-// netlify/functions-src/api.mjs
-var VERSION = "2.1.0";
+// netlify/functions-src/core.mjs
+var core_exports = {};
+__export(core_exports, {
+  LOADER_COMPAT: () => LOADER_COMPAT,
+  default: () => core_default
+});
+var VERSION = "2.3.0";
 var CODE_TTL = 10 * 60 * 1e3;
 var SESSION_TTL = 60 * 24 * 3600 * 1e3;
 var ADMIN_TTL = 12 * 3600 * 1e3;
@@ -1118,16 +1231,16 @@ async function storeRows(dev, rows, via) {
   let added = 0, last = null;
   for (const [day, list_] of Object.entries(byDay)) {
     const key = `rd/${dev.id}/${day}`;
-    const cur = await get(key) || [];
-    const seen = new Set(cur.map((r) => r[0]));
+    const cur2 = await get(key) || [];
+    const seen = new Set(cur2.map((r) => r[0]));
     for (const r of list_) if (!seen.has(r[0])) {
-      cur.push(r);
+      cur2.push(r);
       seen.add(r[0]);
       added++;
     }
-    cur.sort((a, b) => a[0] - b[0]);
-    await set(key, cur);
-    const l = cur[cur.length - 1];
+    cur2.sort((a, b) => a[0] - b[0]);
+    await set(key, cur2);
+    const l = cur2[cur2.length - 1];
     if (!last || l[0] > last[0]) last = l;
   }
   return { added, last, via };
@@ -1157,9 +1270,9 @@ async function checkAlerts(dev, rows) {
   }
   if (!found.length) return 0;
   const key = `alert/${dev.owner}`;
-  const cur = await get(key) || [];
-  for (const f of found.slice(-200)) cur.push({ ...f, device: dev.id, name: dev.name, id: rand(5), read: false });
-  await set(key, cur.slice(-1e3));
+  const cur2 = await get(key) || [];
+  for (const f of found.slice(-200)) cur2.push({ ...f, device: dev.id, name: dev.name, id: rand(5), read: false });
+  await set(key, cur2.slice(-1e3));
   const bad = found.filter((f) => f.level === "bad");
   if (bad.length) {
     const acct = await get("acct/" + dev.owner);
@@ -1350,10 +1463,21 @@ function driverDev(d) {
     unsent_hint: null
   };
 }
-var MSG_LANGS = ["en", "hi", "gu", "mr"];
+var MSG_LANGS = ["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or", "ml", "pa", "as"];
 function detectLang(text) {
-  if (/[\u0A80-\u0AFF]/.test(text)) return "gu";
-  if (/[\u0900-\u097F]/.test(text)) return "hi";
+  const S = [
+    ["gu", /[\u0A80-\u0AFF]/],
+    ["pa", /[\u0A00-\u0A7F]/],
+    ["or", /[\u0B00-\u0B7F]/],
+    ["ta", /[\u0B80-\u0BFF]/],
+    ["te", /[\u0C00-\u0C7F]/],
+    ["kn", /[\u0C80-\u0CFF]/],
+    ["ml", /[\u0D00-\u0D7F]/],
+    ["bn", /[\u0980-\u09FF]/],
+    ["ur", /[\u0600-\u06FF]/],
+    ["hi", /[\u0900-\u097F]/]
+  ];
+  for (const [l, re] of S) if (re.test(text)) return l;
   return "en";
 }
 async function translate(text, from, to) {
@@ -1452,13 +1576,13 @@ async function unreadFor(tripId, side) {
 }
 async function addGps(t, points) {
   const pts = (Array.isArray(points) ? points : []).slice(0, 5e3).map((p) => [Math.round(+p[0]), +(+p[1]).toFixed(6), +(+p[2]).toFixed(6), p[3] == null ? null : +(+p[3]).toFixed(1), p[4] == null ? null : Math.round(+p[4])]).filter((p) => p[0] > 16e8 && Math.abs(p[1]) <= 90 && Math.abs(p[2]) <= 180);
-  const cur = await get("gps/" + t.id) || [];
-  const seen = new Set(cur.map((p) => p[0]));
-  for (const p of pts) if (!seen.has(p[0])) cur.push(p);
-  cur.sort((a, b) => a[0] - b[0]);
-  await set("gps/" + t.id, cur);
-  t.points = cur.length;
-  return cur.length;
+  const cur2 = await get("gps/" + t.id) || [];
+  const seen = new Set(cur2.map((p) => p[0]));
+  for (const p of pts) if (!seen.has(p[0])) cur2.push(p);
+  cur2.sort((a, b) => a[0] - b[0]);
+  await set("gps/" + t.id, cur2);
+  t.points = cur2.length;
+  return cur2.length;
 }
 function hav(a, b, c, d) {
   const R = 6371, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r;
@@ -1532,7 +1656,7 @@ async function latestFirmware(channel = "stable", model = "bt-c3") {
   ok.sort((a, b) => cmpVer(b.version, a.version));
   return ok[0] || null;
 }
-var api_default = async (req, context) => {
+var core_default = async (req, context) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api/, "").replace(/\/+$/, "") || "/";
   const method = req.method;
@@ -1559,6 +1683,7 @@ async function route(req, url, path, method, body, context) {
       ok: true,
       service: "berrytwin-api",
       version: VERSION,
+      code: globalThis.__btCode || "built-in",
       mailer: env("BREVO_API_KEY") && env("BREVO_SENDER_EMAIL") ? "brevo" : null,
       time: now()
     });
@@ -2351,16 +2476,16 @@ async function adminRoute(req, url, path, method, body) {
     return json(200, { ok: true, firmware: f });
   }
   if (path === "/admin/releases" && method === "POST") {
-    const cur = { ...RELEASE_DEFAULT, ...await get("sys/releases") || {} };
+    const cur2 = { ...RELEASE_DEFAULT, ...await get("sys/releases") || {} };
     for (const p of ["desktop", "mac", "android", "ios", "driver_android", "driver_ios", "web"]) {
       if (!body[p]) continue;
-      const x = { ...cur[p] };
+      const x = { ...cur2[p] };
       for (const f of ["version", "min", "url", "sha256", "notes"]) if (body[p][f] != null) x[f] = clean(body[p][f], f === "notes" ? 600 : 400);
-      cur[p] = x;
+      cur2[p] = x;
     }
-    if (body.notice !== void 0) cur.notice = body.notice && body.notice.text ? { text: clean(body.notice.text, 300), level: ["info", "warn", "bad"].includes(body.notice.level) ? body.notice.level : "info", t: now() } : null;
-    await set("sys/releases", cur);
-    return json(200, { ok: true, releases: cur });
+    if (body.notice !== void 0) cur2.notice = body.notice && body.notice.text ? { text: clean(body.notice.text, 300), level: ["info", "warn", "bad"].includes(body.notice.level) ? body.notice.level : "info", t: now() } : null;
+    await set("sys/releases", cur2);
+    return json(200, { ok: true, releases: cur2 });
   }
   if (path === "/admin/mailcheck" && method === "POST") {
     const out = { configured: !!(env("BREVO_API_KEY") && env("BREVO_SENDER_EMAIL")) };
@@ -2540,6 +2665,72 @@ ${x.kind !== "app" ? `<p><a href="https://berrytwin.netlify.app/admin/">Open the
   }
   return json(404, { error: "Not found", path });
 }
+var LOADER_COMPAT = 1;
+
+// netlify/functions-src/api.mjs
+globalThis.__btBlobs = main_exports;
+var env2 = (k) => globalThis.Netlify?.env?.get?.(k) ?? process.env[k];
+var BASE = env2("BT_CODE_URL") || "https://rkthegoat837.github.io/berrytwin/server/";
+var CHECK_MS = 6e4;
+var cur = { id: "built-in", mod: core_exports };
+var checked = 0;
+var loading = null;
+var sha2562 = async (t) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))).toString("hex");
+async function compile(code, id) {
+  const mod = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+  if (typeof mod.default !== "function" || mod.LOADER_COMPAT !== 1) throw new Error("not a compatible server bundle");
+  return { id, mod };
+}
+async function getText(url, ms) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error(url + " " + r.status);
+    return await r.text();
+  } finally {
+    clearTimeout(tm);
+  }
+}
+async function refresh() {
+  if (env2("BT_REMOTE_CODE") === "off") return;
+  const store = getStore({ name: "berrytwin", consistency: "strong" });
+  try {
+    const man = JSON.parse(await getText(BASE + "manifest.json?t=" + Date.now(), 2500));
+    if (!man.sha256 || man.sha256 === cur.id) return;
+    const code = await getText(BASE + man.file, 6e3);
+    if (await sha2562(code) !== man.sha256) throw new Error("server bundle checksum mismatch");
+    cur = await compile(code, man.sha256);
+    globalThis.__btCode = (man.commit || man.sha256.slice(0, 7)) + " from GitHub";
+    try {
+      const saved = await store.get("sys/code", { type: "json" });
+      if (saved?.sha256 !== man.sha256) await store.setJSON("sys/code", { sha256: man.sha256, commit: man.commit, code, at: Date.now() });
+    } catch {
+    }
+  } catch (e) {
+    console.log("code refresh:", e.message);
+    if (cur.mod === core_exports) {
+      try {
+        const saved = await store.get("sys/code", { type: "json" });
+        if (saved?.code && await sha2562(saved.code) === saved.sha256) {
+          cur = await compile(saved.code, saved.sha256);
+          globalThis.__btCode = (saved.commit || saved.sha256.slice(0, 7)) + " (saved copy)";
+        }
+      } catch (e2) {
+        console.log("saved code:", e2.message);
+      }
+    }
+  }
+}
+var api_default = async (req, context) => {
+  if (Date.now() - checked > CHECK_MS) {
+    checked = Date.now();
+    loading = refresh().finally(() => {
+      loading = null;
+    });
+  }
+  if (loading && cur.mod === core_exports) await loading;
+  return cur.mod.default(req, context);
+};
 var config = { path: "/api/*" };
 export {
   config,

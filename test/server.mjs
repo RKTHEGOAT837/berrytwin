@@ -18,7 +18,7 @@ globalThis.fetch = async (u, o) => {
   return realFetch(u, o);
 };
 const { default: handler } = await import("../netlify/functions/api.mjs");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".bin": "application/octet-stream", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".mjs": "text/javascript", ".bin": "application/octet-stream", ".webmanifest": "application/manifest+json" };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://localhost:8888");
   if (u.pathname.startsWith("/api/")) {

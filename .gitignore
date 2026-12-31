@@ -10,3 +10,5 @@ driver/android/
 driver/ios/
 test/*.png
 hardware/
+site/server/
+dist/

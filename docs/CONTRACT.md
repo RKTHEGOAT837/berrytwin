@@ -56,3 +56,22 @@ Owner (session):
 - `GET /api/trips/:id/messages?lang=en&since=<ms>` → `{messages, lang, driver: {name, phone, lang, active, joined}}`; marks driver messages read.
 - `POST /api/trips/:id/messages {text}` → `{message, driver_lang}`.
 - `GET /api/trips/:id/live` → also `unread_messages`, `driver.phone`, `driver.lang`.
+
+## Languages (v2.3) — every app
+Code · name shown in the picker · speech (TTS) locale · script
+- en · English · en-IN · Latin
+- hi · हिन्दी · hi-IN · Devanagari
+- bn · বাংলা · bn-IN · Bengali
+- mr · मराठी · mr-IN · Devanagari
+- te · తెలుగు · te-IN · Telugu
+- ta · தமிழ் · ta-IN · Tamil
+- gu · ગુજરાતી · gu-IN · Gujarati
+- ur · اردو · ur-IN · Arabic (right-to-left: set `dir="rtl"` on text, layout may stay left-to-right)
+- kn · ಕನ್ನಡ · kn-IN · Kannada
+- or · ଓଡ଼ିଆ · or-IN · Odia
+- ml · മലയാളം · ml-IN · Malayalam
+- pa · ਪੰਜਾਬੀ · pa-IN · Gurmukhi
+- as · অসমীয়া · as-IN · Bengali-Assamese
+Order in pickers: as above. Default: the phone's/browser's language if it is one of these, else English.
+The server accepts all 13 codes for messages (`lang`), translates between any two, and detects the language of a message from its script when no `lang` is given.
+Translations in the apps are written by hand (machine help is fine), kept short and in everyday words a farmer or truck driver uses; keep the words "BerryTwin", "Wi-Fi", "Bluetooth", "GPS", "APK" as they are.

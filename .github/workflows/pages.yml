@@ -1,12 +1,13 @@
-# Publishes the website (site/) to GitHub Pages on every push that changes it.
-# berrytwin.netlify.app serves these files through a proxy rule in netlify.toml, so
-# website updates never need a Netlify deploy (which costs credits). Only changes to the
-# server (netlify/functions-src) still need one.
+# Publishes the website (site/) AND the server code (site/server/) to GitHub Pages on every push.
+# berrytwin.netlify.app serves the website through proxy rules in netlify.toml, and the Netlify
+# function is a small loader that runs the newest server code from site/server/, so neither
+# website nor server changes need a Netlify deploy (which costs credits). Only the loader
+# itself (netlify/functions-src/api.mjs) and netlify.toml ever need one.
 name: Website
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "netlify/functions-src/**", "tools/build-server.mjs", "package.json", "package-lock.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +20,10 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - name: Build the server code the Netlify loader runs
+        run: npm ci && node tools/build-server.mjs
       - name: Stamp the build
         run: echo "{\"commit\":\"${GITHUB_SHA::7}\",\"built\":\"$(date -u +%FT%TZ)\"}" > site/build.json
       - uses: actions/configure-pages@v5
