@@ -4,6 +4,8 @@ import { icon } from "/assets/icons.js";
 const root = document.getElementById("root");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s, el = document) => el.querySelector(s);
+const U = s => `<span data-no-tr>${esc(s)}</span>`;                   // user content: never translated
+const T = s => (window.btI18n ? window.btI18n.t(s) : s);           // for confirm() boxes
 let session = sessionStorage.getItem("bt.admin"), whoami = null;
 const toast = (m, ms = 3500) => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), ms); };
 const fmt = t => t ? new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "–";
@@ -20,7 +22,7 @@ async function api(path, body, opts = {}) {
 function busy(b, on, t) { if (!b) return; if (on) { b.dataset.t = b.innerHTML; b.disabled = true; b.innerHTML = `<span class="spin"></span> ${t || ""}`; } else { b.disabled = false; b.innerHTML = b.dataset.t; } }
 
 function signIn() {
-  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
+  root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
     <a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin <span class="tag" style="margin-left:4px">Admin</span></a>
     <form id="f1" style="margin-top:20px"><h2>Admin sign-in</h2><p class="muted small">Only addresses on the admin list receive a code.</p>
       <div class="field"><label>Email</label><input id="em" type="email" required autocomplete="email"></div><button class="btn" style="width:100%">Email me a code</button></form>
@@ -39,8 +41,8 @@ function shell(title, inner, actions = "") {
   const h = location.hash || "#/";
   root.innerHTML = `<div class="shell"><aside class="side scroll"><a class="brand" href="#/"><img src="/assets/logo.svg" alt="">BerryTwin<span class="adm">Admin</span></a>
     ${NAV.map(([href, ic, l]) => `<a class="nl ${h === href ? "on" : ""}" href="${href}"><span class="ic">${icon(ic, 17)}</span>${l}</a>`).join("")}
-    <div class="sp" style="flex:1"></div><div class="foot hide-m">${esc(whoami?.email)} · ${esc(whoami?.role)}<br><a href="#" id="so">Sign out</a> · <a href="/app/">App</a></div></aside>
-    <main class="main"><div class="topbar"><h1>${title}</h1>${actions}<button class="theme-btn" data-theme-toggle type="button"></button></div><div class="content"><div id="view">${inner}</div></div></main></div>`;
+    <div class="sp" style="flex:1"></div><div class="foot hide-m">${U(whoami?.email)} · ${U(whoami?.role)}<br><a href="#" id="so">Sign out</a> · <a href="/app/">App</a> · <a href="#" id="awt">Walkthrough</a></div></aside>
+    <main class="main"><div class="topbar"><h1>${title}</h1>${actions}<button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button></div><div class="content"><div id="view">${inner}</div></div></main></div>`;
   const so = $("#so"); if (so) so.onclick = async e => { e.preventDefault(); try { await api("/admin/signout", {}); } catch {} session = null; sessionStorage.removeItem("bt.admin"); render(); };
 }
 const spin = `<div class="empty"><span class="spin"></span></div>`;
@@ -57,10 +59,10 @@ async function overview() {
       <div class="card"><div class="stat-l">${icon("truck", 15)}Trips</div><div class="kpi">${s.trips}</div></div>
       <div class="card"><div class="stat-l">${icon("message", 15)}Open tickets</div><div class="kpi" style="color:${s.tickets_open ? "var(--bad)" : "inherit"}">${s.tickets_open}</div></div>
       <div class="card"><div class="stat-l">${icon("mail", 15)}Emails sent</div><div class="kpi">${s.mails_sent}</div></div>
-      <div class="card"><div class="stat-l">${icon("package", 15)}Firmware (stable)</div><div class="kpi">${esc(s.firmware?.version || "–")}</div></div>
-      <div class="card"><div class="stat-l">${icon("terminal", 15)}API</div><div class="kpi">${esc(s.version)}</div></div></div>
+      <div class="card"><div class="stat-l">${icon("package", 15)}Firmware (stable)</div><div class="kpi">${U(s.firmware?.version || "–")}</div></div>
+      <div class="card"><div class="stat-l">${icon("terminal", 15)}API</div><div class="kpi">${U(s.version)}</div></div></div>
     <div class="grid g2"><div class="card" style="padding:0;overflow-x:auto"><h3 style="padding:16px 14px 6px">App versions</h3><table class="t"><tr><th>Platform</th><th>Latest</th><th>Minimum</th></tr>
-      ${["desktop", "mac", "android", "ios", "driver_android", "driver_ios", "web"].map(p => `<tr><td class="mono">${p}</td><td>${esc(s.releases[p]?.version)}</td><td>${esc(s.releases[p]?.min || "–")}</td></tr>`).join("")}</table></div>
+      ${["desktop", "mac", "android", "ios", "driver_android", "driver_ios", "web"].map(p => `<tr><td class="mono" data-no-tr>${p}</td><td>${U(s.releases[p]?.version)}</td><td>${U(s.releases[p]?.min || "–")}</td></tr>`).join("")}</table></div>
     <div class="card"><h3>Mail</h3><div class="kv small"><b>Brevo key + sender</b><span>${s.mailer.configured ? `<span class="pill ok">Set</span>` : `<span class="pill bad">Missing</span>`}</span><b>Support inbox</b><span>${s.mailer.support_set ? `<span class="pill ok">Set</span>` : `<span class="pill bad">BERRYTWIN_SUPPORT_EMAIL missing</span>`}</span></div>
       <a class="btn ghost sm" href="#/email" style="margin-top:12px">Run the mail check</a></div></div>`;
 }
@@ -70,12 +72,12 @@ async function users() {
   const j = await api("/admin/users");
   $("#view").innerHTML = `<input id="q" type="search" placeholder="Search email, name, organisation…" style="margin-bottom:14px;max-width:380px">
     <div class="card" style="padding:0;overflow-x:auto"><table class="t" id="ut"><tr><th>User</th><th>Role</th><th>Kits</th><th>Berries</th><th>Last seen</th><th>Client</th><th></th></tr>
-    ${j.users.map(u => `<tr data-s="${esc((u.email + " " + u.name + " " + u.org).toLowerCase())}"><td><b>${esc(u.name || "–")}</b><div class="tiny muted">${esc(u.email)} · ${esc(u.org)}</div></td><td class="small">${esc(u.role)}</td>
-      <td>${u.kits.length}</td><td>${u.berries}</td><td class="small">${ago(u.last_seen)}</td><td class="tiny muted">${esc(u.last_client || "")}</td>
+    ${j.users.map(u => `<tr data-s="${esc((u.email + " " + u.name + " " + u.org).toLowerCase())}"><td><b>${U(u.name || "–")}</b><div class="tiny muted">${U(u.email)} · ${U(u.org)}</div></td><td class="small">${U(u.role)}</td>
+      <td>${u.kits.length}</td><td>${u.berries}</td><td class="small">${ago(u.last_seen)}</td><td class="tiny muted">${U(u.last_client || "")}</td>
       <td style="text-align:right"><button class="btn ${u.revoked ? "ghost" : "danger"} sm" data-e="${esc(u.email)}" data-r="${u.revoked ? 1 : 0}">${u.revoked ? "Restore" : "Suspend"}</button></td></tr>`).join("")}</table></div>`;
   $("#q").oninput = e => { const q = e.target.value.toLowerCase(); document.querySelectorAll("#ut tr[data-s]").forEach(r => r.style.display = r.dataset.s.includes(q) ? "" : "none"); };
   $("#ut").onclick = async e => { const b = e.target.closest("button[data-e]"); if (!b) return;
-    if (!confirm((b.dataset.r === "1" ? "Restore " : "Suspend and sign out ") + b.dataset.e + "?")) return;
+    if (!confirm(T((b.dataset.r === "1" ? "Restore " : "Suspend and sign out ") + b.dataset.e + "?"))) return;
     await api("/admin/users/revoke", { email: b.dataset.e, restore: b.dataset.r === "1" }); users(); };
 }
 
@@ -83,10 +85,10 @@ async function berries() {
   shell("Berries", spin);
   const j = await api("/admin/devices");
   $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Berry</th><th>Owner</th><th>Firmware</th><th>Battery</th><th>Last seen</th><th>Readings</th><th></th></tr>
-    ${j.devices.map(d => `<tr><td><span class="dot ${d.online ? "on" : ""}" style="margin-right:6px"></span><b>${esc(d.name)}</b><div class="tiny muted mono">${d.id.toUpperCase()}</div></td><td class="small">${esc(d.owner || "— free —")}</td>
-      <td class="small">${esc(d.fw)} <span class="tiny muted">${d.channel}</span></td><td>${d.battery ?? "–"}${d.battery != null ? "%" : ""}</td><td class="small">${ago(d.last_seen)}</td><td>${d.rows}</td>
+    ${j.devices.map(d => `<tr><td><span class="dot ${d.online ? "on" : ""}" style="margin-right:6px"></span><b>${U(d.name)}</b><div class="tiny muted mono">${d.id.toUpperCase()}</div></td><td class="small">${U(d.owner || "— free —")}</td>
+      <td class="small">${U(d.fw)} <span class="tiny muted">${d.channel}</span></td><td>${d.battery ?? "–"}${d.battery != null ? "%" : ""}</td><td class="small">${ago(d.last_seen)}</td><td>${d.rows}</td>
       <td>${d.owner ? `<button class="btn danger sm" data-id="${d.id}">Release</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">No berries have been paired yet.</td></tr>`}</table></div>`;
-  $("#view").onclick = async e => { const b = e.target.closest("button[data-id]"); if (!b) return; if (!confirm("Remove this berry from its owner so it can be paired again?")) return; await api("/admin/devices/release", { id: b.dataset.id }); berries(); };
+  $("#view").onclick = async e => { const b = e.target.closest("button[data-id]"); if (!b) return; if (!confirm(T("Remove this berry from its owner so it can be paired again?"))) return; await api("/admin/devices/release", { id: b.dataset.id }); berries(); };
 }
 
 async function kits() {
@@ -94,7 +96,7 @@ async function kits() {
   const j = await api("/admin/kits");
   $("#view").innerHTML = `<p class="muted small">Each kit box carries one activation code. Only a SHA-256 of each code is stored, so codes are shown once when generated.</p>
     <div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Label</th><th>Slots</th><th>Activated by</th><th>Created</th><th>Status</th><th></th></tr>
-    ${j.kits.map(k => `<tr><td>${esc(k.label)}<div class="tiny muted mono">${k.hash}</div></td><td>${k.slots}</td><td class="small">${esc(k.owner || "–")}${k.activated ? `<div class="tiny muted">${fmt(k.activated)}</div>` : ""}</td>
+    ${j.kits.map(k => `<tr><td>${U(k.label)}<div class="tiny muted mono">${k.hash}</div></td><td>${k.slots}</td><td class="small">${U(k.owner || "–")}${k.activated ? `<div class="tiny muted">${fmt(k.activated)}</div>` : ""}</td>
       <td class="small">${fmt(k.created)}</td><td>${k.revoked ? `<span class="pill bad">revoked</span>` : k.owner ? `<span class="pill ok">active</span>` : `<span class="pill">unused</span>`}</td>
       <td><button class="btn ghost sm" data-h="${k.hash}" data-r="${k.revoked ? 1 : 0}">${k.revoked ? "Restore" : "Revoke"}</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">No codes yet.</td></tr>`}</table></div>`;
   $("#view").onclick = async e => { const b = e.target.closest("button[data-h]"); if (!b) return; await api("/admin/kits/revoke", { hash: b.dataset.h, restore: b.dataset.r === "1" }); kits(); };
@@ -107,7 +109,7 @@ async function kits() {
     $("#cl", bg).onclick = () => { bg.remove(); kits(); };
     $("#go", bg).onclick = async e => { busy(e.target, true);
       try { const r = await api("/admin/kits", { count: +$("#n", bg).value, slots: +$("#sl", bg).value, label: $("#lb", bg).value });
-        $("#out", bg).innerHTML = `<div class="notice warn" style="margin-bottom:10px">Save these now — they will not be shown again.</div><textarea rows="8" class="mono" readonly>${r.codes.join("\n")}</textarea>
+        $("#out", bg).innerHTML = `<div class="notice warn" style="margin-bottom:10px">Save these now — they will not be shown again.</div><textarea rows="8" class="mono" readonly data-no-tr>${r.codes.join("\n")}</textarea>
           <button class="btn ghost sm" id="dl" style="margin:8px 0">${icon("download", 14)}Download CSV</button>`;
         $("#dl", bg).onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["code\n" + r.codes.join("\n")], { type: "text/csv" })); a.download = "berrytwin-kit-codes.csv"; a.click(); };
         e.target.remove(); } catch (x) { toast(x.message); busy(e.target, false); } };
@@ -124,8 +126,8 @@ async function firmware() {
       <div class="field"><label>Firmware file (.bin)</label><input type="file" name="bin" accept=".bin" required></div>
       <div id="upst" class="small" style="margin-bottom:8px"></div><button class="btn">Upload and publish</button></form>
     <div class="card" style="padding:0;overflow-x:auto"><h3 style="padding:16px 16px 0">Releases</h3><table class="t"><tr><th>Version</th><th>Channel</th><th>Size</th><th>Published</th><th></th></tr>
-      ${j.firmware.map(f => `<tr style="${f.withdrawn ? "opacity:.5" : ""}"><td><b>${esc(f.version)}</b><div class="tiny muted">${esc(f.notes || "")}</div><div class="tiny muted mono">${f.sha256.slice(0, 16)}…</div></td>
-        <td>${f.static ? `<span class="pill">built-in</span>` : `<select data-v="${esc(f.version)}" class="ch" style="width:auto;padding:5px"><option ${f.channel === "beta" ? "selected" : ""}>beta</option><option ${f.channel === "stable" ? "selected" : ""}>stable</option></select>`}</td>
+      ${j.firmware.map(f => `<tr style="${f.withdrawn ? "opacity:.5" : ""}"><td><b>${U(f.version)}</b><div class="tiny muted">${U(f.notes || "")}</div><div class="tiny muted mono">${f.sha256.slice(0, 16)}…</div></td>
+        <td>${f.static ? `<span class="pill">built-in</span>` : `<select data-v="${esc(f.version)}" class="ch" style="width:auto;padding:5px"><option value="beta" ${f.channel === "beta" ? "selected" : ""}>beta</option><option value="stable" ${f.channel === "stable" ? "selected" : ""}>stable</option></select>`}</td>
         <td class="small">${(f.size / 1024).toFixed(0)} KB</td><td class="small">${fmt(f.published)}</td>
         <td>${f.static ? "" : `<button class="btn ghost sm" data-w="${esc(f.version)}" data-x="${f.withdrawn ? 0 : 1}">${f.withdrawn ? "Restore" : "Withdraw"}</button>`}</td></tr>`).join("")}</table></div></div>`;
   $("#up").onsubmit = async e => {
@@ -167,10 +169,10 @@ async function email() {
   const check = async (send, b) => { busy(b, true); try { const r = await api("/admin/mailcheck", { send });
     $("#mo").innerHTML = `<div class="kv"><b>Configured</b><span>${r.configured ? `<span class="pill ok">Yes</span>` : `<span class="pill bad">Set BREVO_API_KEY and BREVO_SENDER_EMAIL</span>`}</span>${r.account ? `<b>Brevo account</b><span>${r.account.ok ? `<span class="pill ok">${esc(r.account.plan || "OK")}</span>` : `<span class="pill bad">${esc(r.account.error)}</span>`}</span>` : ""}
       ${r.sender ? `<b>Sender</b><span>${r.sender.error ? `<span class="pill bad">${esc(r.sender.error)}</span>` : r.sender.found ? (r.sender.active ? `<span class="pill ok">Verified</span>` : `<span class="pill warn">Found but not active/verified</span>`) : `<span class="pill bad">Not found in Brevo senders</span>`}</span>` : ""}
-      ${r.test ? `<b>Test email</b><span>${r.test.ok ? `<span class="pill ok">Sent to ${esc(r.test.to)}</span>` : `<span class="pill bad">${esc(r.test.error)}</span>`}</span>` : ""}</div>`; } catch (x) { $("#mo").textContent = "Error: " + x.message; } busy(b, false); };
+      ${r.test ? `<b>Test email</b><span>${r.test.ok ? `<span class="pill ok">Sent to ${U(r.test.to)}</span>` : `<span class="pill bad">${esc(r.test.error)}</span>`}</span>` : ""}</div>`; } catch (x) { $("#mo").textContent = "Error: " + x.message; } busy(b, false); };
   $("#mc").onclick = e => check(false, e.target); $("#mt").onclick = e => check(true, e.target);
   $("#bc").onsubmit = async e => { e.preventDefault(); const test = e.submitter?.name === "test"; const fd = new FormData(e.target);
-    if (!test && !confirm("Send this email to every BerryTwin user?")) return; busy(e.submitter, true);
+    if (!test && !confirm(T("Send this email to every BerryTwin user?"))) return; busy(e.submitter, true);
     try { const r = await api("/admin/broadcast", { subject: fd.get("subject"), text: fd.get("text"), test }); $("#bo").textContent = `Sent ${r.sent} of ${r.total}.` + (r.failed.length ? " Failed: " + r.failed.join("; ") : ""); } catch (x) { $("#bo").textContent = "Error: " + x.message; } busy(e.submitter, false); };
 }
 
@@ -188,26 +190,26 @@ async function invite() {
       <div class="field"><label>Personal message (optional)</label><textarea name="message" rows="3" placeholder="e.g. Here's the app for our strawberry transport trial."></textarea></div>
       <button class="btn">Send invite</button><div id="io" class="small" style="margin-top:10px"></div></form>
     <div class="card" style="padding:0;overflow-x:auto"><h3 style="padding:16px 16px 0">Sent invites</h3><table class="t"><tr><th>Who</th><th>For</th><th>Sent</th><th></th></tr>
-      ${j.invites.map(x => `<tr><td><b>${esc(x.name || "–")}</b><div class="tiny muted">${esc(x.email)}</div></td><td><span class="pill ${x.kind === "app" ? "" : "ok"}">${x.kind === "app" ? "app" : x.kind === "admin" ? "admin portal" : "app + admin"}</span>${x.kit ? `<div class="tiny muted mono">${esc(x.kit)}</div>` : ""}</td>
-        <td class="small">${fmt(x.last || x.t)}${x.sends > 1 ? ` · ${x.sends}×` : ""}<div class="tiny muted">by ${esc(x.by)}</div></td>
+      ${j.invites.map(x => `<tr><td><b>${U(x.name || "–")}</b><div class="tiny muted">${U(x.email)}</div></td><td><span class="pill ${x.kind === "app" ? "" : "ok"}">${x.kind === "app" ? "app" : x.kind === "admin" ? "admin portal" : "app + admin"}</span>${x.kit ? `<div class="tiny muted mono">${esc(x.kit)}</div>` : ""}</td>
+        <td class="small">${fmt(x.last || x.t)}${x.sends > 1 ? ` · ${x.sends}×` : ""}<div class="tiny muted">by ${U(x.by)}</div></td>
         <td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" data-rs="${x.id}">Resend</button> <button class="btn danger sm icon" data-dl="${x.id}" title="Remove" aria-label="Remove">${icon("x", 14)}</button></td></tr>`).join("") || `<tr><td colspan="4" class="muted small">No invites yet.</td></tr>`}</table></div></div>`;
   const kind = $("#kind"), kr = $("#kitrow"); kind.onchange = () => kr.classList.toggle("hide", kind.value === "admin");
   $("#inv").onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.kit = !!f.kit; const b = $("#inv button"); busy(b, true, "Sending…");
     try { const r = await api("/admin/invites", f);
-      $("#io").innerHTML = `<span class="ok-t">${icon("check-circle", 15)}</span> Invite sent to <b>${esc(r.invite.email)}</b>.` + (r.kit_code ? ` Kit code (also in the email): <b class="mono">${esc(r.kit_code)}</b>` : "");
+      $("#io").innerHTML = `<span class="ok-t">${icon("check-circle", 15)}</span> Invite sent to <b>${U(r.invite.email)}</b>.` + (r.kit_code ? ` Kit code (also in the email): <b class="mono">${esc(r.kit_code)}</b>` : "");
       toast("Invite sent"); setTimeout(invite, r.kit_code ? 6000 : 1200); } catch (x) { $("#io").textContent = "Error: " + x.message; } busy(b, false); };
   $("#view").addEventListener("click", async e => {
     const rs = e.target.closest("[data-rs]"), dl = e.target.closest("[data-dl]");
     if (rs) { busy(rs, true); try { await api("/admin/invites/resend", { id: rs.dataset.rs }); toast("Reminder sent"); invite(); } catch (x) { toast(x.message); busy(rs, false); } }
-    if (dl && confirm("Remove this invite from the list? (Admin access, if any, stays — remove it under Admins.)")) { await api("/admin/invites/delete", { id: dl.dataset.dl }); invite(); }
+    if (dl && confirm(T("Remove this invite from the list? (Admin access, if any, stays — remove it under Admins.)"))) { await api("/admin/invites/delete", { id: dl.dataset.dl }); invite(); }
   });
 }
 
 async function tickets() {
   shell("Support", spin);
   const j = await api("/admin/tickets");
-  $("#view").innerHTML = j.tickets.map(t => `<div class="card" style="margin-bottom:12px"><div class="row"><b>${t.id}</b><span class="pill ${t.status === "open" ? "warn" : "ok"}">${t.status}</span><span class="grow small">${esc(t.topic)} · ${esc(t.name)} &lt;${esc(t.email)}&gt;</span><span class="small muted">${fmt(t.t)}</span></div>
-    <div style="white-space:pre-wrap;margin:10px 0" class="small">${esc(t.message)}</div>${t.replies.map(r => `<div class="notice ok small" style="margin-bottom:6px"><b>${esc(r.by)}</b> · ${fmt(r.t)}<br>${esc(r.text)}</div>`).join("")}
+  $("#view").innerHTML = j.tickets.map(t => `<div class="card" style="margin-bottom:12px"><div class="row"><b data-no-tr>${t.id}</b><span class="pill ${t.status === "open" ? "warn" : "ok"}">${t.status}</span><span class="grow small">${U(t.topic)} · ${U(t.name)} &lt;${U(t.email)}&gt;</span><span class="small muted">${fmt(t.t)}</span></div>
+    <div style="white-space:pre-wrap;margin:10px 0" class="small">${U(t.message)}</div>${t.replies.map(r => `<div class="notice ok small" style="margin-bottom:6px"><b>${U(r.by)}</b> · ${fmt(r.t)}<br>${U(r.text)}</div>`).join("")}
     <div class="row" style="flex-wrap:nowrap"><textarea rows="2" data-id="${t.id}" placeholder="Reply by email…"></textarea><div class="grid" style="gap:6px"><button class="btn sm" data-send="${t.id}">Send</button><button class="btn ghost sm" data-close="${t.id}" data-s="${t.status === "open" ? "closed" : "open"}">${t.status === "open" ? "Close" : "Reopen"}</button></div></div></div>`).join("") || `<div class="card empty"><div class="big">${icon("inbox")}</div>No support messages yet.</div>`;
   $("#view").onclick = async e => { const s = e.target.closest("[data-send]"), c = e.target.closest("[data-close]");
     if (s) { const text = document.querySelector(`textarea[data-id="${s.dataset.send}"]`).value; if (!text.trim()) return; busy(s, true); try { await api("/admin/tickets/reply", { id: s.dataset.send, text, status: "closed" }); toast("Reply sent"); tickets(); } catch (x) { toast(x.message); busy(s, false); } }
@@ -217,23 +219,87 @@ async function tickets() {
 async function audit() {
   shell("Audit log", spin);
   const j = await api("/admin/audit");
-  $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr>${j.audit.map(a => `<tr><td class="small">${fmt(a.t)}</td><td class="small">${esc(a.who)}</td><td class="small"><b>${esc(a.action)}</b></td><td class="tiny muted mono">${esc(a.detail)}</td></tr>`).join("")}</table></div>`;
+  $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr>${j.audit.map(a => `<tr><td class="small">${fmt(a.t)}</td><td class="small">${U(a.who)}</td><td class="small"><b>${U(a.action)}</b></td><td class="tiny muted mono">${esc(a.detail)}</td></tr>`).join("")}</table></div>`;
 }
 
 async function admins() {
   shell("Admins", spin);
   const j = await api("/admin/admins");
   $("#view").innerHTML = `<div class="card" style="max-width:640px"><p class="muted small">The owner (the support inbox set on the server) is always an admin and is the only one who can add or remove others.</p>
-    ${j.admins.map(a => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line-2)"><span class="grow">${esc(a.email)}</span><span class="tiny muted">added ${fmt(a.added)}</span>${j.owner_is_you ? `<button class="btn danger sm" data-rm="${esc(a.email)}">Remove</button>` : ""}</div>`).join("") || `<p class="small muted">No other admins.</p>`}
+    ${j.admins.map(a => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line-2)"><span class="grow">${U(a.email)}</span><span class="tiny muted">added ${fmt(a.added)}</span>${j.owner_is_you ? `<button class="btn danger sm" data-rm="${esc(a.email)}">Remove</button>` : ""}</div>`).join("") || `<p class="small muted">No other admins.</p>`}
     ${j.owner_is_you ? `<form id="add" class="row" style="margin-top:14px;flex-wrap:nowrap"><input name="email" type="email" placeholder="teammate@email.com" required><button class="btn">Add admin</button></form>` : ""}</div>`;
   const f = $("#add"); if (f) f.onsubmit = async e => { e.preventDefault(); await api("/admin/admins", { email: new FormData(f).get("email") }); admins(); };
-  $("#view").onclick = async e => { const b = e.target.closest("[data-rm]"); if (b && confirm("Remove " + b.dataset.rm + "?")) { await api("/admin/admins", { email: b.dataset.rm, remove: true }); admins(); } };
+  $("#view").onclick = async e => { const b = e.target.closest("[data-rm]"); if (b && confirm(T("Remove " + b.dataset.rm + "?"))) { await api("/admin/admins", { email: b.dataset.rm, remove: true }); admins(); } };
 }
+
+/* ---------- walkthrough (first sign-in + "Walkthrough" in the sidebar footer) ---------- */
+const AW_KEY = "bt.admin.walked";
+const awSeen = () => { try { return !!localStorage.getItem(AW_KEY); } catch { return false; } };
+const awMark = () => { try { localStorage.setItem(AW_KEY, "1"); } catch {} };
+const awSvg = inner => `<svg class="wt-art" viewBox="0 0 240 120" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const AW_ART = {
+  welcome: `<rect x="30" y="14" width="180" height="92" rx="8"/><path d="M78 14v92"/><path d="M42 32h24M42 58h24M42 70h24M42 82h24"/><rect class="a s" x="38" y="38" width="32" height="12" rx="3"/><path class="a" d="M44 44h20"/><path class="a s" d="M150 34l22 8v14c0 14-10 22-22 26-12-4-22-12-22-26V42z"/><path class="a" d="m140 58 7 7 13-13"/>`,
+  overview: `<rect x="26" y="20" width="56" height="34" rx="5"/><rect x="92" y="20" width="56" height="34" rx="5"/><rect x="158" y="20" width="56" height="34" rx="5"/><path d="M36 44h20M102 44h28M168 44h16"/><path class="a" d="M36 32h12M102 32h12M168 32h12"/><rect x="26" y="64" width="188" height="40" rx="5"/><path class="a" d="M36 94l22-12 18 6 22-16 20 8 22-10 22 6 26-12"/>`,
+  people: `<circle cx="62" cy="40" r="12"/><path d="M38 84c0-14 11-22 24-22s24 8 24 22"/><circle class="a" cx="94" cy="46" r="9"/><path class="a" d="M80 84c2-10 8-16 18-16 9 0 16 6 18 16"/><path class="a s" d="M178 30c12 0 16 10 13 19-3 9-9 14-13 14s-10-5-13-14c-3-9 1-19 13-19z"/><path class="a" d="M170 28l8 6 8-6"/><path d="M150 84h56M150 96h40"/>`,
+  kits: `<rect x="34" y="28" width="96" height="66" rx="6"/><path d="M34 46h96M82 28v18"/><circle class="a" cx="170" cy="70" r="20"/><path class="a" d="m184 56 30-30M204 36l8 8M196 44l6 6"/><path d="M48 62h40M48 76h56"/>`,
+  firmware: `<rect class="a s" x="40" y="34" width="52" height="52" rx="6"/><rect class="a" x="56" y="50" width="20" height="20" rx="2"/><path d="M50 34v-8M66 34v-8M82 34v-8M50 94v-8M66 94v-8M82 94v-8"/><path d="M152 80V40m-14 14 14-14 14 14"/><path d="M118 92h68"/><rect x="190" y="30" width="30" height="14" rx="7"/><rect class="a s" x="190" y="54" width="30" height="14" rx="7"/>`,
+  releases: `<rect x="28" y="26" width="92" height="60" rx="5"/><path d="M58 98h32M74 86v12"/><rect x="138" y="20" width="44" height="80" rx="8"/><path d="M154 90h12"/><path class="a" d="M74 42v26m-10-10 10 10 10-10M160 40v26m-10-10 10 10 10-10"/><path class="a s" d="M196 36l20-8v30l-20-8z"/>`,
+  mail: `<rect x="24" y="30" width="70" height="50" rx="5"/><path d="m24 34 35 26 35-26"/><path class="a s" d="M110 54l40-16-14 40-8-16z"/><path class="a" d="m128 62 22-24"/><path d="M168 36h42a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6h-28l-14 12V42a6 6 0 0 1 6-6z"/><path class="a" d="M180 50h24M180 60h16"/>`,
+  audit: `<path d="M30 28h8M30 48h8M30 68h8M30 88h8"/><path d="M50 28h80M50 48h70M50 68h80M50 88h60"/><path class="a" d="M50 48h70"/><path class="a s" d="M180 26l26 10v18c0 18-12 28-26 32-14-4-26-14-26-32V36z"/><path class="a" d="M180 46v14M173 53h14"/>`
+};
+const AW_STEPS = [
+  ["welcome", "Welcome to the admin portal", ["Use the menu on the left to move between the tools.", "Your admin session lasts 12 hours, then you sign in again with an email code."]],
+  ["overview", "Overview", ["See users, paired berries, trips, open tickets and app versions at a glance.", "A yellow notice at the top means email is not set up yet."]],
+  ["people", "Users and Berries", ["Users lists every account: search it, and suspend or restore someone.", "Berries lists every logger with its owner, firmware and battery, and Release frees one for pairing again."]],
+  ["kits", "Kit codes", ["Click Generate codes to make activation codes for new kit boxes and download them as a CSV.", "Codes are shown only once, so save them straight away."]],
+  ["firmware", "Firmware OTA", ["Upload a new berry firmware file and publish it to beta first, then move it to stable.", "Owners' apps install it on their berries over Bluetooth.", "Withdraw a release if something goes wrong."]],
+  ["releases", "App releases", ["Set the latest version, minimum version, download link and notes for every app.", "Write an in-app notice to show a message at the top of every app."]],
+  ["mail", "Email, Invite and Support", ["Email checks the mail setup and can write to all users.", "Try Send to me only first.", "Invite sends someone the right links, and Support is where you answer tickets by email."]],
+  ["audit", "Audit log and Admins", ["The Audit log records every admin action, who did it and when.", "Under Admins, the owner adds or removes the people who can use this portal."]]
+];
+const AW_CSS = `.wt-pic{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:12px 10px;margin:2px 0 16px}
+.wt-art{display:block;width:100%;max-width:280px;height:auto;margin:0 auto;color:var(--faint)}
+.wt-art .a{stroke:var(--acc)}.wt-art .s{fill:var(--acc-s)}.wt-art .af{fill:var(--acc);stroke:none}
+.wt-n{text-transform:uppercase;letter-spacing:.06em}.wt-txt{max-width:420px;margin:0 auto 1em;min-height:3.2em}
+.wt-bars{justify-content:center;gap:5px;margin:16px 0 20px}.wt-bars span{height:6px;border-radius:3px;transition:width .2s}`;
+function adminWalkthrough(start = 0) {
+  if (!document.getElementById("aw-css")) { const st = document.createElement("style"); st.id = "aw-css"; st.textContent = AW_CSS; document.head.appendChild(st); }
+  document.querySelectorAll(".modal-bg.awt").forEach(x => x.remove());
+  let i = start;
+  const bg = document.createElement("div"); bg.className = "modal-bg awt";
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Admin portal walkthrough" style="max-width:480px"></div>`;
+  const m = bg.firstChild;
+  const close = () => { awMark(); bg.remove(); document.removeEventListener("keydown", onKey, true); };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowRight" && i < AW_STEPS.length - 1) { i++; draw(); }
+    else if (e.key === "ArrowLeft" && i > 0) { i--; draw(); }
+  };
+  const draw = () => {
+    const [art, title, lines] = AW_STEPS[i], last = i === AW_STEPS.length - 1;
+    m.innerHTML = `<div class="center"><div class="wt-pic">${awSvg(AW_ART[art])}</div>
+      <div class="tiny muted wt-n">${i + 1} / ${AW_STEPS.length}</div><h2 style="margin-top:6px">${esc(title)}</h2>
+      <p class="muted wt-txt">${lines.map(s => `<span>${esc(s)}</span>`).join(" ")}</p>
+      ${last ? `<p class="tiny muted"><span>Open this again any time with Walkthrough at the bottom of the menu.</span></p>` : ""}
+      <div class="row wt-bars">${AW_STEPS.map((_, k) => `<span style="width:${k === i ? 20 : 6}px;background:${k <= i ? "var(--acc)" : "var(--line)"}"></span>`).join("")}</div>
+      <div class="row" style="justify-content:space-between"><button class="btn ghost sm" id="awSkip" type="button">${last ? "Close" : "Skip"}</button>
+      <div class="row">${i > 0 ? `<button class="btn ghost" id="awPrev" type="button">Back</button>` : ""}<button class="btn" id="awNext" type="button">${last ? "Get started" : "Next"}</button></div></div></div>`;
+    $("#awSkip", m).onclick = close;
+    $("#awNext", m).onclick = () => { if (last) close(); else { i++; draw(); } };
+    const pv = $("#awPrev", m); if (pv) pv.onclick = () => { i--; draw(); };
+    $("#awNext", m).focus();
+  };
+  bg.addEventListener("click", e => { if (e.target === bg) close(); });
+  document.addEventListener("keydown", onKey, true);
+  document.body.appendChild(bg); draw();
+}
+function adminWalkFirst() { if (!awSeen() && session && !document.querySelector(".modal-bg")) setTimeout(() => { if (!awSeen() && session && !document.querySelector(".modal-bg.awt")) adminWalkthrough(0); }, 400); }
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("#awt"); if (a) { e.preventDefault(); adminWalkthrough(0); } });
 
 const ROUTES = { "#/": overview, "#/users": users, "#/berries": berries, "#/kits": kits, "#/firmware": firmware, "#/releases": releases, "#/email": email, "#/invite": invite, "#/tickets": tickets, "#/audit": audit, "#/admins": admins };
 async function render() {
   if (!session) return signIn();
-  try { if (!whoami) whoami = await api("/admin/whoami"); await (ROUTES[location.hash || "#/"] || overview)(); }
+  try { if (!whoami) whoami = await api("/admin/whoami"); await (ROUTES[location.hash || "#/"] || overview)(); adminWalkFirst(); }
   catch (e) { if (session) { const v = $("#view"); if (v) v.innerHTML = `<div class="notice">${icon("alert-triangle", 15)}${esc(e.message)}</div>`; } }
 }
 window.addEventListener("hashchange", render);

@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob: https://berrytwin.netlify.app; media-src https://berrytwin.netlify.app file:; connect-src 'self' file: https://berrytwin.netlify.app; frame-src https://berrytwin.netlify.app">
 <title>BerryTwin</title>
 <script src="theme.js"></script>
+<script src="i18n.js"></script>
 <link rel="stylesheet" href="bt.css">
 <link rel="stylesheet" href="shell.css">
 </head>
@@ -20,8 +21,9 @@
   <span id="netPill" class="pill"><span class="sdot"></span>Online</span>
   <span id="berryPill" class="pill" title="Bluetooth berry">No berry</span>
   <span id="acctPill" class="pill" title="Cloud account">Signed out</span>
+  <button data-lang-picker></button>
   <button class="theme-btn" data-theme-toggle type="button"></button>
-  <span class="tiny muted" id="ver"></span>
+  <span class="tiny muted" id="ver" data-no-tr></span>
 </header>
 
 <section id="sec-dashboard" class="sec">
@@ -29,7 +31,7 @@
     <button class="btn sm ghost" id="dBack" title="Back"><span data-ic="arrow-left"></span></button>
     <button class="btn sm ghost" id="dHome">Home</button>
     <button class="btn sm ghost" id="dReload" title="Reload (F5)"><span data-ic="refresh"></span>Reload</button>
-    <span class="tiny muted" id="dUrl"></span>
+    <span class="tiny muted" id="dUrl" data-no-tr></span>
   </div>
   <div id="dashHost" class="dashhost"></div>
   <div id="dashOffline" class="empty hide">
@@ -56,7 +58,8 @@
     <a class="nl" href="#/api"><span class="ic" data-ic="code"></span>API tester</a>
     <a class="nl" href="#/account"><span class="ic" data-ic="user"></span>Cloud account</a>
     <div class="sp grow"></div>
-    <div class="tiny side-foot" id="sideFoot"></div>
+    <a class="nl" href="#" id="dwBtn"><span class="ic" data-ic="help"></span>Walkthrough</a>
+    <div class="tiny side-foot" id="sideFoot" data-no-tr></div>
   </aside>
   <main class="main dev" id="view"></main>
 </section>

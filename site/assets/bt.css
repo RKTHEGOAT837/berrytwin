@@ -350,3 +350,21 @@ label.row{flex-wrap:nowrap;align-items:flex-start;gap:8px} label.row>input[type=
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chip{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:99px;padding:5px 11px;font:500 12.5px var(--font);cursor:pointer}
 .chip:hover{border-color:var(--acc-b);color:var(--acc);background:var(--acc-s)}
+
+/* language picker (assets/i18n.js) */
+.lang-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;font:500 13px var(--font);flex:none;white-space:nowrap}
+.lang-btn:hover{color:var(--ink);border-color:var(--line-3)}
+@media(max-width:620px){.topbar .lang-btn .lang-nm{display:none}.topbar .lang-btn{width:34px;padding:0;justify-content:center}}
+.auth-wrap>.lang-btn{position:absolute;top:16px;right:58px}
+.lang-menu{position:fixed;z-index:10000;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-lg);min-width:220px}
+.lang-menu button{background:none;border:0;border-radius:var(--r-sm);padding:8px 10px;text-align:start;color:var(--text);font:500 14px var(--font);cursor:pointer;white-space:nowrap}
+.lang-menu button:hover,.lang-menu button:focus-visible{background:var(--bg);color:var(--ink);outline:none}
+.lang-menu button.on{color:var(--acc);background:var(--bg)}
+select.lang-sel{width:auto;min-width:180px}
+/* Urdu (right-to-left): the text runs right-to-left; numbers, codes and the map stay left-to-right */
+[dir=rtl] .auth-wrap>.theme-btn{right:auto;left:16px} [dir=rtl] .auth-wrap>.lang-btn{right:auto;left:58px}
+[dir=rtl] .side a.nl.on:before{left:auto;right:-10px}
+[dir=rtl] .side .badge{margin-left:0;margin-right:auto}
+[dir=rtl] .mono,[dir=rtl] code,[dir=rtl] pre,[dir=rtl] input[type=email],[dir=rtl] .map,[dir=rtl] .leaflet-container{direction:ltr}
+[dir=rtl] ol,[dir=rtl] ul{padding-left:0;padding-right:20px}
+[dir=rtl] td,[dir=rtl] .kpi,[dir=rtl] .pill,[dir=rtl] .lst span,[dir=rtl] .meta span{unicode-bidi:plaintext}

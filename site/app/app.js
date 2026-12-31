@@ -25,6 +25,11 @@ const SIM_MSG = "This is the website simulation with made-up data. Download the 
 
 /* ---------------- utilities ---------------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* User content (names, places, messages…) is never translated: wrap it in data-no-tr. */
+const U = s => `<span data-no-tr>${esc(s)}</span>`;
+/* Translate a string that never reaches the page as HTML (confirm boxes, the chart canvas). */
+const T = s => (window.btI18n ? window.btI18n.t(s) : s);
+const LOCALE = () => (window.btI18n && window.btI18n.locale) || "en-IN";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const store = {
@@ -55,7 +60,8 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(j.error || "Request failed (" + r.status + ")");
   return j;
 }
-const fmtTime = t => t ? new Date(t > 1e12 ? t : t * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+const fmtTime = t => t ? `<span data-no-tr>${fmtTime0(t)}</span>` : "–";
+const fmtTime0 = t => t ? new Date(t > 1e12 ? t : t * 1000).toLocaleString(LOCALE(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
 const fmtAgo = t => { if (!t) return "never"; const s = (Date.now() - t) / 1000; if (s < 60) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago";
   if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago"; };
 const batIcon = b => b == null ? "–" : `<span class="${b > 20 ? "muted" : "bad-t"}" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${icon(b > 20 ? "battery" : "battery-low", 15)}${b}%</span>`;
@@ -86,7 +92,7 @@ function drawChart(canvas, series, { lines = [], unit = "", min = null, max = nu
   const all = series.flatMap(s => s.pts.filter(p => p[1] != null));
   const css = getComputedStyle(document.documentElement);
   c.font = "11px " + css.getPropertyValue("--font"); c.fillStyle = css.getPropertyValue("--ink-3");
-  if (!all.length) { c.fillText("No readings in this period", 12, H / 2); return; }
+  if (!all.length) { c.fillText(T("No readings in this period"), 12, H / 2); return; }
   let t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
   let v0 = min ?? Math.min(...all.map(p => p[1]), ...lines.map(l => l.v)), v1 = max ?? Math.max(...all.map(p => p[1]), ...lines.map(l => l.v));
   if (v1 === v0) { v1 += 1; v0 -= 1; } if (t1 === t0) t1 += 60;
@@ -96,7 +102,7 @@ function drawChart(canvas, series, { lines = [], unit = "", min = null, max = nu
   for (let i = 0; i <= 4; i++) { const v = v0 + (v1 - v0) * i / 4, y = Y(v); c.beginPath(); c.moveTo(pad.l, y); c.lineTo(W - pad.r, y); c.stroke();
     c.fillText((Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + unit, 2, y + 4); }
   for (let i = 0; i <= 3; i++) { const t = t0 + (t1 - t0) * i / 3; const d = new Date(t * 1000);
-    c.fillText(d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), X(t) - (i === 3 ? 34 : i ? 16 : 0), H - 6); }
+    c.fillText(d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }), X(t) - (i === 3 ? 34 : i ? 16 : 0), H - 6); }
   for (const l of lines) { c.strokeStyle = l.color; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(pad.l, Y(l.v)); c.lineTo(W - pad.r, Y(l.v)); c.stroke(); c.setLineDash([]); }
   for (const s of series) {
     c.strokeStyle = s.color; c.lineWidth = 2; c.beginPath(); let first = true;
@@ -110,7 +116,7 @@ const COLORS = ["#be123c", "#2563eb", "#0d9488", "#d97706", "#7c3aed", "#0891b2"
 function signOutLocal() { session = null; me = null; store.del("session"); store.del("me"); render(); }
 
 function viewSignIn() {
-  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
+  root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
     <a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <div id="step1" style="margin-top:22px">
       <h2>Sign in</h2>
@@ -120,7 +126,7 @@ function viewSignIn() {
     </div>
     <div id="step2" class="hide" style="margin-top:22px">
       <h2>Check your email</h2>
-      <p class="muted small">We sent a code to <b id="sentTo"></b>. It expires in 10 minutes. Check spam if you don't see it.</p>
+      <p class="muted small">We sent a code to <b id="sentTo" data-no-tr></b>. It expires in 10 minutes. Check spam if you don't see it.</p>
       <form id="f2"><div class="field"><input id="code" class="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required placeholder="••••••"></div>
       <div id="newbits" class="hide"><div class="field"><label>Your name</label><input id="nm" placeholder="Full name"></div>
         <div class="grid g2" style="gap:10px"><div class="field"><label>Farm / company</label><input id="org"></div>
@@ -129,7 +135,7 @@ function viewSignIn() {
       <div class="row small" style="margin-top:12px;justify-content:space-between"><a href="#" id="back">Use a different email</a><a href="#" id="resend">Send a new code</a></div>
     </div>
     <div id="err" class="notice hide" style="margin-top:14px"></div>
-    <p class="tiny muted" style="margin-top:20px">By signing in you agree to the <a href="/legal/terms.html" target="_blank">Terms</a> and <a href="/legal/privacy.html" target="_blank">Privacy policy</a>. · v${APP_VERSION} · ${PLATFORM}</p>
+    <p class="tiny muted" style="margin-top:20px">By signing in you agree to the <a href="/legal/terms.html" target="_blank">Terms</a> and <a href="/legal/privacy.html" target="_blank">Privacy policy</a>. · <span data-no-tr>v${APP_VERSION} · ${PLATFORM}</span></p>
   </div></div>`;
   let email = "", isNew = false;
   const err = m => { const e = $("#err"); e.textContent = m; e.classList.toggle("hide", !m); };
@@ -171,10 +177,10 @@ function shell(title, inner, actions = "") {
       <a class="nl hide-m" href="/support/" target="_blank"><span class="ic">${icon("message", 17)}</span>Support</a>
       ${me && me.admin ? `<a class="nl hide-m" href="/admin/" target="_blank"><span class="ic">${icon("shield", 17)}</span>Admin</a>` : ""}
       ${DEMO ? `<a class="nl hide-m" href="/download/"><span class="ic">${icon("download", 17)}</span>Get the app</a>` : ""}
-      <div class="foot hide-m">${DEMO ? "Simulation · made-up data" : esc(me?.email || "")}<br>v${RUNNING} · ${PLATFORM}</div>
+      <div class="foot hide-m">${DEMO ? "<span>Simulation · made-up data</span>" : U(me?.email || "")}<br><span data-no-tr>v${RUNNING} · ${PLATFORM}</span></div>
     </aside>
     <main class="main">
-      <div class="topbar"><h1>${title}</h1>${actions}<button class="theme-btn" data-theme-toggle type="button"></button></div>
+      <div class="topbar"><h1>${title}</h1>${actions}<button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button></div>
       <div class="content"><div id="banners"></div>
       <div id="view">${inner}</div></div>
     </main></div>`;
@@ -184,8 +190,8 @@ function banners() {
   const b = $("#banners"); if (!b) return;
   let html = "";
   if (DEMO) html += `<div class="notice sim row">${icon("flask", 16)}<span class="grow"><b>Simulation.</b> Everything here is made-up demo data that updates on its own. To use real berries, download the BerryTwin app.</span><a class="btn sm" href="/download/">${icon("download", 14)}Download the app</a></div>`;
-  if (notice) html += `<div class="notice ${notice.level === "bad" ? "" : notice.level}">${icon("megaphone", 15)}${esc(notice.text)}</div>`;
-  if (updateInfo && updateInfo.update && !updateInfo.required) html += `<div class="notice info row">${icon("download", 15)}<span class="grow">BerryTwin ${esc(updateInfo.latest)} is available. ${esc(updateInfo.notes || "")}</span><button class="btn sm" id="doUpd">Update</button></div>`;
+  if (notice) html += `<div class="notice ${notice.level === "bad" ? "" : notice.level}">${icon("megaphone", 15)}${U(notice.text)}</div>`;
+  if (updateInfo && updateInfo.update && !updateInfo.required) html += `<div class="notice info row">${icon("download", 15)}<span class="grow">BerryTwin ${U(updateInfo.latest)} is available. ${U(updateInfo.notes || "")}</span><button class="btn sm" id="doUpd">Update</button></div>`;
   b.innerHTML = html;
   const u = $("#doUpd"); if (u) u.onclick = () => doAppUpdate();
 }
@@ -196,9 +202,9 @@ async function checkAppUpdate() {
     const j = await api("/app/latest?platform=" + PLATFORM + "&v=" + encodeURIComponent(RUNNING), { noSignout: true });
     updateInfo = j; notice = j.notice;
     if (j.required) {
-      root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px"><div class="ic-circle lg acc">${icon("download", 24)}</div>
-        <h2>Update required</h2><p class="muted">This version (${esc(RUNNING)}) is no longer supported. Please update to BerryTwin ${esc(j.latest)}.</p>
-        <p class="small muted">${esc(j.notes || "")}</p><button class="btn lg" id="doUpd">Update now</button></div></div>`;
+      root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px"><div class="ic-circle lg acc">${icon("download", 24)}</div>
+        <h2>Update required</h2><p class="muted">This version (${U(RUNNING)}) is no longer supported. Please update to BerryTwin ${U(j.latest)}.</p>
+        <p class="small muted">${U(j.notes || "")}</p><button class="btn lg" id="doUpd">Update now</button></div></div>`;
       $("#doUpd").onclick = () => doAppUpdate();
       return true;
     }
@@ -255,7 +261,7 @@ async function connectBerry(expectId) {
 /* ---------------- views ---------------- */
 async function viewHome() {
   const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  shell(`Overview <span class="sub">${greet}${me?.name ? ", " + esc(me.name.split(" ")[0]) : ""}</span>`, `<div class="empty"><span class="spin"></span></div>`,
+  shell(`<span>Overview</span> <span class="sub">${greet}${me?.name ? ", " + U(me.name.split(" ")[0]) : ""}</span>`, `<div class="empty"><span class="spin"></span></div>`,
         `<a class="btn" href="#/trips/new">${icon("plus", 15)}New trip</a>`);
   const [mj, dj, tj, aj] = await Promise.all([api("/me"), api("/devices"), api("/trips"), api("/alerts")]);
   me = { ...mj.account, admin: mj.admin }; store.set("me", me); unread = aj.unread; notice = mj.notice || notice;
@@ -271,22 +277,22 @@ async function viewHome() {
       <div class="card"><div class="stat-l">${icon("truck", 15)}Trips</div><div class="kpi">${tj.trips.length}</div></div>
       <div class="card"><div class="stat-l">${icon("bell", 15)}Unread alerts</div><div class="kpi" style="color:${aj.unread ? "var(--bad)" : "inherit"}">${aj.unread}</div></div>
     </div>
-    ${live ? `<div class="card" style="margin-bottom:18px;padding:14px 20px"><div class="row"><span class="pill live">Live</span><b class="grow" style="color:var(--ink)">${esc(live.name)}</b>
-      <span class="muted small">${esc(live.from || "")} → ${esc(live.to || "")} · since ${fmtTime(live.start)}</span><a class="btn ghost sm" href="#/trip/${live.id}">Open trip${icon("arrow-right", 14)}</a></div></div>` : ""}
+    ${live ? `<div class="card" style="margin-bottom:18px;padding:14px 20px"><div class="row"><span class="pill live">Live</span><b class="grow" style="color:var(--ink)">${U(live.name)}</b>
+      <span class="muted small">${U(live.from || "")} → ${U(live.to || "")} · since ${fmtTime(live.start)}</span><a class="btn ghost sm" href="#/trip/${live.id}">Open trip${icon("arrow-right", 14)}</a></div></div>` : ""}
     <div class="grid g2">
       <div class="card"><div class="card-h"><h3>Your berries</h3><a href="#/berries">View all${icon("arrow-right", 13)}</a></div>
         <div class="lst">${dj.devices.length ? dj.devices.map(d => `<a href="#/berry/${d.id}">
-          <span class="dot ${d.online ? "on" : ""}"></span><b class="grow">${esc(d.name)}</b><span class="small muted">${d.last ? (d.last[2] != null ? d.last[2] + " °C · " : "") + d.last[1] + " g" : "no data"}</span>${d.link === "lost" ? `<span class="pill vio">Hotspot lost</span>` : ""}<span class="small">${batIcon(d.battery)}</span></a>`).join("")
+          <span class="dot ${d.online ? "on" : ""}"></span><b class="grow">${U(d.name)}</b><span class="small muted">${d.last ? (d.last[2] != null ? d.last[2] + " °C · " : "") + d.last[1] + " g" : "no data"}</span>${d.link === "lost" ? `<span class="pill vio">Hotspot lost</span>` : ""}<span class="small">${batIcon(d.battery)}</span></a>`).join("")
           : `<div class="empty" style="display:block"><div class="big">${icon("cpu")}</div>No berries yet.<br><a class="btn sm" style="margin-top:12px" href="#/berries">Pair a berry</a></div>`}</div>
       </div>
       <div class="card"><div class="card-h"><h3>Recent trips</h3><a href="#/trips">View all${icon("arrow-right", 13)}</a></div>
         <div class="lst">${tj.trips.length ? tj.trips.slice(0, 5).map(t => `<a href="#/trip/${t.id}">
-          <b class="grow">${esc(t.name)}</b><span class="small muted">${fmtTime(t.start)}</span>${t.status === "live" ? `<span class="pill live">Live</span>` : `<span class="tag" title="Berries on this trip">${icon("cpu", 12)}${t.devices.length}</span>`}</a>`).join("")
+          <b class="grow">${U(t.name)}</b><span class="small muted">${fmtTime(t.start)}</span>${t.status === "live" ? `<span class="pill live">Live</span>` : `<span class="tag" title="Berries on this trip">${icon("cpu", 12)}${t.devices.length}</span>`}</a>`).join("")
           : `<div class="empty" style="display:block"><div class="big">${icon("truck")}</div>No trips yet.</div>`}</div>
       </div>
     </div>
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Recent alerts</h3><a href="#/alerts">View all${icon("arrow-right", 13)}</a></div>
-      <div class="lst">${aj.alerts.slice(0, 5).map(a => `<div class="small"><span class="pill ${a.level === "bad" ? "bad" : "warn"}" style="min-width:74px;text-transform:capitalize">${a.kind}</span><span class="grow"><b>${esc(a.name)}</b> · ${esc(a.text)}</span><span class="muted">${fmtTime(a.t)}</span></div>`).join("") || `<p class="muted small" style="margin:0">Nothing to worry about.</p>`}</div>
+      <div class="lst">${aj.alerts.slice(0, 5).map(a => `<div class="small"><span class="pill ${a.level === "bad" ? "bad" : "warn"}" style="min-width:74px;text-transform:capitalize">${a.kind}</span><span class="grow"><b>${U(a.name)}</b> · <span>${a.kind === "message" ? U(a.text) : esc(a.text)}</span></span><span class="muted">${fmtTime(a.t)}</span></div>`).join("") || `<p class="muted small" style="margin:0">Nothing to worry about.</p>`}</div>
     </div>`;
 }
 
@@ -305,9 +311,9 @@ async function viewBerries() {
     ${!sup.ok ? `<div class="notice warn" style="margin-bottom:14px">${esc(sup.why)}</div>` : ""}
     <p class="muted small">${j.devices.length} of ${j.slots} berries paired on your kit${j.slots ? "" : " — activate a kit in Account first"}.</p>
     <div class="grid g3">${j.devices.map(d => `<a class="card" href="#/berry/${d.id}" style="color:inherit;text-decoration:none">
-      <div class="row"><span class="ic-box" style="margin:0">${icon("cpu", 18)}</span><div class="grow"><b style="color:var(--ink)">${esc(d.name)}</b><div class="tiny muted mono">${d.id.toUpperCase()}</div></div><span class="pill ${d.online ? "ok" : ""}">${d.online ? "Online" : fmtAgo(d.last_seen)}</span></div>
+      <div class="row"><span class="ic-box" style="margin:0">${icon("cpu", 18)}</span><div class="grow"><b style="color:var(--ink)">${U(d.name)}</b><div class="tiny muted mono">${d.id.toUpperCase()}</div></div><span class="pill ${d.online ? "ok" : ""}">${d.online ? "Online" : fmtAgo(d.last_seen)}</span></div>
       <div class="grid g3 small" style="margin-top:16px;gap:8px;padding-top:14px;border-top:1px solid var(--line-2)"><div><div class="muted tiny">Knock</div><b>${d.last ? d.last[1] + " g" : "–"}</b></div><div><div class="muted tiny">Temp</div><b>${d.last && d.last[2] != null ? d.last[2] + " °C" : "–"}</b></div><div><div class="muted tiny">Battery</div><b>${d.battery ?? "–"}${d.battery != null ? "%" : ""}</b></div></div>
-      <div class="tiny muted" style="margin-top:10px">Firmware ${esc(d.fw || "?")} · ${d.rows} readings</div></a>`).join("") ||
+      <div class="tiny muted" style="margin-top:10px">Firmware ${U(d.fw || "?")} · ${d.rows} readings</div></a>`).join("") ||
       `<div class="card empty" style="grid-column:1/-1"><div class="big">${icon("cpu")}</div><b>No berries paired yet</b><p class="small">Hold the berry's BOOT button for 2 seconds, then press “Pair a berry”.</p></div>`}</div>`;
   $("#pair").onclick = () => pairFlow();
 }
@@ -317,14 +323,14 @@ function simOnly() {
     <div class="row" style="justify-content:center"><a class="btn" href="/download/">${icon("download", 15)}Download the app</a><button class="btn ghost" id="sx">Keep exploring</button></div></div>`, (m, close) => $("#sx", m).onclick = close);
 }
 function viewIphoneOnly() {
-  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px;max-width:520px">
+  root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px;max-width:520px">
     <a class="brand" href="/" style="justify-content:center"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <div class="ic-circle lg" style="margin-top:22px">${icon("smartphone", 24)}</div><h2>This web app is for iPhone</h2>
     <p class="muted">Open <b>berrytwin.netlify.app/iphone</b> in Safari on your iPhone and add it to your Home Screen. On other devices, use the Android, Windows or Mac app.</p>
     <div class="row" style="justify-content:center"><a class="btn" href="/download/">Downloads</a><a class="btn ghost" href="/app/">Try the simulation</a></div></div></div>`;
 }
 function viewIphoneInstall(cont) {
-  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
+  root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card" style="padding:28px">
     <a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <h2 style="margin-top:18px">Add BerryTwin to your Home Screen</h2>
     <ol style="padding-left:20px;line-height:1.9;color:var(--text)"><li>Tap the <b>Share</b> button ${icon("share", 15)} at the bottom of Safari.</li><li>Scroll and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open BerryTwin from your Home Screen.</li></ol>
@@ -333,7 +339,7 @@ function viewIphoneInstall(cont) {
   $("#cont").onclick = () => { store.set("iphoneSkipInstall", true); cont(); };
 }
 function viewGate() {
-  root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px;max-width:520px">
+  root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="auth-card card center" style="padding:32px;max-width:520px">
     <a class="brand" href="/" style="justify-content:center"><img src="/assets/logo.svg" alt="">BerryTwin</a>
     <div class="ic-circle lg acc" style="margin-top:22px">${icon("smartphone", 24)}</div><h2>BerryTwin runs in the app</h2>
     <p class="muted">To connect real berries, record trips and see your data, download BerryTwin for Windows, Mac, Android or iPhone. Drivers use the BerryTwin Driver app.</p>
@@ -380,7 +386,7 @@ function pairFlow() {
         if (!b) {
           busy(btn, true, "Searching…"); st.textContent = "";
           b = await connectBerry(); info = b.info;
-          st.innerHTML = `${icon("check-circle", 15, "ok-t")} Connected to <b>${esc(b.name || info.id)}</b> · firmware ${esc(info.fw)} ${info.bat != null ? ` · battery ${info.bat}%` : ""}`;
+          st.innerHTML = `${icon("check-circle", 15, "ok-t")} Connected to <b>${U(b.name || info.id)}</b> · firmware ${U(info.fw)} ${info.bat != null ? ` · battery ${info.bat}%` : ""}`;
           pinfo = await b.pairInfo();
           $("#pform", m).classList.remove("hide"); $("#pname", m).value = "Berry " + info.id.slice(-4).toUpperCase();
           busy(btn, false); btn.textContent = "Pair";
@@ -403,9 +409,9 @@ async function viewBerry(id) {
   const [{ device: d }, fw] = await Promise.all([api("/devices/" + id), api("/firmware/latest?v=" + "0")]);
   const latest = fw.firmware;
   const needsFw = latest && d.fw && cmpV(d.fw, latest.version) < 0;
-  $(".topbar h1").innerHTML = `${esc(d.name)} <span class="pill ${d.online ? "ok" : ""}">${d.online ? "Online" : "Last seen " + fmtAgo(d.last_seen)}</span> ${linkPill(d.link)}`;
+  $(".topbar h1").innerHTML = `${U(d.name)} <span class="pill ${d.online ? "ok" : ""}">${d.online ? "Online" : "Last seen " + fmtAgo(d.last_seen)}</span> ${linkPill(d.link)}`;
   $("#view").innerHTML = `
-    ${needsFw ? `<div class="notice info row" style="margin-bottom:16px">${icon("download", 15)}<span class="grow">Firmware ${esc(latest.version)} is available (this berry has ${esc(d.fw)}). ${esc(latest.notes || "")}</span>${d.fw_pending ? `<span class="pill info">Installing ${esc(d.fw_pending.version)} at next sync</span>` : `<button class="btn sm" data-t="fwwifi">Update over Wi-Fi</button>`}${bleSupported().ok ? `<button class="btn ghost sm" data-t="fw">Over Bluetooth</button>` : ""}</div>` : ""}
+    ${needsFw ? `<div class="notice info row" style="margin-bottom:16px">${icon("download", 15)}<span class="grow">Firmware ${U(latest.version)} is available (this berry has ${U(d.fw)}). ${U(latest.notes || "")}</span>${d.fw_pending ? `<span class="pill info">Installing ${U(d.fw_pending.version)} at next sync</span>` : `<button class="btn sm" data-t="fwwifi">Update over Wi-Fi</button>`}${bleSupported().ok ? `<button class="btn ghost sm" data-t="fw">Over Bluetooth</button>` : ""}</div>` : ""}
     <div class="grid g4" style="margin-bottom:16px">
       <div class="card"><div class="stat-l">${icon("zap", 15)}Last knock</div><div class="kpi">${d.last ? d.last[1] : "–"}<small> g</small></div></div>
       <div class="card"><div class="stat-l">${icon("thermometer", 15)}Temperature</div><div class="kpi">${d.last && d.last[2] != null ? d.last[2] : "–"}<small> °C</small></div></div>
@@ -455,20 +461,20 @@ async function viewBerry(id) {
       $("#cfg").onsubmit = async e => { e.preventDefault(); try { await save(false); } catch (er) { toast(er.message); } };
       $("#sendbt").onclick = async e => { busy(e.target, true, "Sending…"); try { await save(true); } catch (er) { toast(er.message); } busy(e.target, false); };
       $("#svn").onclick = async () => { await api("/devices/" + id, { body: { name: $("#nm").value, channel: $("#ch").value } }); toast("Saved"); };
-      $("#rm").onclick = async () => { if (!confirm(`Remove ${d.name} from your account?`)) return; await api(`/devices/${id}/unpair`, { body: {} }); toast("Removed"); location.hash = "#/berries"; };
+      $("#rm").onclick = async () => { if (!confirm(T(`Remove ${d.name} from your account?`))) return; await api(`/devices/${id}/unpair`, { body: {} }); toast("Removed"); location.hash = "#/berries"; };
     },
     bt: () => {
       if (DEMO) { $("#tab").innerHTML = `<div class="card empty"><div class="big">${icon("bluetooth")}</div><b>Bluetooth tools are in the app</b><p class="small">Firmware updates, hotspot setup and log downloads talk to a real berry, so they only work in the BerryTwin app.</p><a class="btn" href="/download/">${icon("download", 15)}Download the app</a></div>`; return; }
       const sup = bleSupported();
       $("#tab").innerHTML = `
         <div class="card" style="margin-bottom:16px"><h3 class="row" style="gap:8px">${icon("wifi", 16)}Update over Wi-Fi <span class="pill">works on every phone</span></h3>
-          <p class="muted small">The berry downloads the new firmware itself the next time it syncs through the hotspot (within 8 minutes), checks its SHA-256 and only then installs it. This berry: <b>${esc(d.fw || "?")}</b> · latest: <b>${esc(latest?.version || "none")}</b>.</p>
-          <div class="row">${d.fw_pending ? `<span class="pill info">Waiting: ${esc(d.fw_pending.version)} installs at the next sync</span><button class="btn ghost sm" id="fwcancel">Cancel</button>` : `<button class="btn" data-t="fwwifi" ${!latest || (d.fw && cmpV(d.fw, latest.version) >= 0) ? "disabled" : ""}>Update over Wi-Fi</button>`}</div></div>
+          <p class="muted small">The berry downloads the new firmware itself the next time it syncs through the hotspot (within 8 minutes), checks its SHA-256 and only then installs it. This berry: <b>${U(d.fw || "?")}</b> · latest: <b>${U(latest?.version || "none")}</b>.</p>
+          <div class="row">${d.fw_pending ? `<span class="pill info">Waiting: ${U(d.fw_pending.version)} installs at the next sync</span><button class="btn ghost sm" id="fwcancel">Cancel</button>` : `<button class="btn" data-t="fwwifi" ${!latest || (d.fw && cmpV(d.fw, latest.version) >= 0) ? "disabled" : ""}>Update over Wi-Fi</button>`}</div></div>
         <div class="card" style="margin-bottom:16px"><h3 class="row" style="gap:8px">${icon("key", 16)}Change hotspot without Bluetooth</h3>
-          <p class="muted small">Hold the berry's <b>BOOT</b> button for 2 seconds, join the Wi-Fi network <b>BerryTwin-${esc(d.id.slice(-4).toUpperCase())}</b> (password <b>berrytwin</b>) and enter the new hotspot on the page that opens (or 192.168.4.1).</p></div>
+          <p class="muted small">Hold the berry's <b>BOOT</b> button for 2 seconds, join the Wi-Fi network <b>BerryTwin-${U(d.id.slice(-4).toUpperCase())}</b> (password <b>berrytwin</b>) and enter the new hotspot on the page that opens (or 192.168.4.1).</p></div>
         ${!sup.ok ? `<div class="notice warn" style="margin-bottom:16px">${esc(sup.why)}</div>` : ""}
         <div class="grid g2">
-        <div class="card"><h3 class="row" style="gap:8px">${icon("download", 16)}Firmware update</h3><p class="muted small">This berry: <b>${esc(d.fw || "?")}</b>. Latest: <b>${esc(latest?.version || "none")}</b>. The app downloads the firmware, checks its SHA-256, and sends it over Bluetooth (about 2–4 minutes). Keep the phone next to the berry.</p>
+        <div class="card"><h3 class="row" style="gap:8px">${icon("download", 16)}Firmware update</h3><p class="muted small">This berry: <b>${U(d.fw || "?")}</b>. Latest: <b>${U(latest?.version || "none")}</b>. The app downloads the firmware, checks its SHA-256, and sends it over Bluetooth (about 2–4 minutes). Keep the phone next to the berry.</p>
           <div class="bar hide" id="fwbar"><i style="width:0"></i></div><div id="fwst" class="small" style="margin:8px 0"></div><button class="btn" data-t="fw" ${!latest ? "disabled" : ""}>Update firmware</button></div>
         <div class="card"><h3 class="row" style="gap:8px">${icon("wifi", 16)}Hotspot</h3><p class="muted small">The berry syncs through the driver's phone hotspot. Save up to 3.</p>
           <div class="grid g2" style="gap:8px"><input id="ws" placeholder="Hotspot name"><input id="wp" type="password" placeholder="Password"></div>
@@ -492,7 +498,7 @@ async function viewBerry(id) {
       });
     },
     about: () => {
-      $("#tab").innerHTML = `<div class="card"><div class="kv"><b>ID</b><span class="mono">${d.id.toUpperCase()}</span><b>Firmware</b><span>${esc(d.fw || "?")} (${esc(d.hw)})</span>
+      $("#tab").innerHTML = `<div class="card"><div class="kv"><b>ID</b><span class="mono">${d.id.toUpperCase()}</span><b>Firmware</b><span>${U(d.fw || "?")} (${U(d.hw)})</span>
         <b>Paired</b><span>${fmtTime(d.paired_at)}</span><b>Last seen</b><span>${fmtTime(d.last_seen)}</span><b>Readings stored</b><span>${d.rows}</span>
         <b>Wi-Fi signal</b><span>${d.rssi != null ? d.rssi + " dBm" : "–"}</span><b>Settings version</b><span>${d.cfg_ver}</span></div></div>`;
     }
@@ -542,7 +548,7 @@ async function viewTrips() {
   shell("Trips", `<div class="empty"><span class="spin"></span></div>`, `<a class="btn" href="#/trips/new">${icon("plus", 15)}New trip</a>`);
   const j = await api("/trips");
   $("#view").innerHTML = j.trips.length ? `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Trip</th><th>Route</th><th>Started</th><th>Berries</th><th>GPS</th><th></th></tr>
-    ${j.trips.map(t => `<tr style="cursor:pointer" onclick="location.hash='#/trip/${t.id}'"><td><b>${esc(t.name)}</b><div class="tiny muted">${esc(t.crop)}</div></td><td class="small">${esc(t.from || "?")} → ${esc(t.to || "?")}</td>
+    ${j.trips.map(t => `<tr style="cursor:pointer" onclick="location.hash='#/trip/${t.id}'"><td><b>${U(t.name)}</b><div class="tiny muted">${U(t.crop)}</div></td><td class="small">${U(t.from || "?")} → ${U(t.to || "?")}</td>
       <td class="small">${fmtTime(t.start)}</td><td>${t.devices.length}</td><td class="small">${t.points}</td><td>${t.status === "live" ? `<span class="pill live">Live</span>` : `<span class="pill">Completed</span>`}</td></tr>`).join("")}</table></div>`
     : `<div class="card empty"><div class="big">${icon("truck")}</div><b>No trips yet</b><p class="small">Start a trip when the truck leaves the farm.</p><a class="btn" href="#/trips/new">Start a trip</a></div>`;
 }
@@ -556,7 +562,7 @@ async function viewNewTrip() {
     <div class="field"><label>From</label><input name="from" placeholder="Farm / town"></div><div class="field"><label>To</label><input name="to" placeholder="Market / buyer"></div>
     <div class="field"><label>Vehicle</label><input name="vehicle" placeholder="e.g. GJ01 AB 1234, open pickup"></div><div class="field"><label>Driver</label><input name="driver"></div></div>
     <label>Berries on this trip, and where each one is packed</label>
-    ${j.devices.map(d => `<div class="row" style="margin:6px 0"><label class="row" style="margin:0;flex:1;font-weight:500"><input type="checkbox" name="dev" value="${d.id}" checked style="width:auto"> ${esc(d.name)}</label><input name="label_${d.id}" placeholder="e.g. top crate, foam liner" style="max-width:260px"></div>`).join("") || `<p class="muted small">No berries paired — you can still record the route.</p>`}
+    ${j.devices.map(d => `<div class="row" style="margin:6px 0"><label class="row" style="margin:0;flex:1;font-weight:500"><input type="checkbox" name="dev" value="${d.id}" checked style="width:auto"> ${U(d.name)}</label><input name="label_${d.id}" placeholder="e.g. top crate, foam liner" style="max-width:260px"></div>`).join("") || `<p class="muted small">No berries paired — you can still record the route.</p>`}
     <div class="field" style="margin-top:12px"><label>Notes</label><textarea name="notes" rows="2" placeholder="Packing method, crate type, stacking…"></textarea></div>
     <div class="notice info small" style="margin-top:6px">${icon("truck", 15)}After you start, you'll get a <b>6-letter driver code</b>. Send it to the driver — the <b>BerryTwin Driver</b> app records the route from their phone and shows them the berries' status.</div>
     <label class="row small" style="font-weight:500;margin-top:10px"><input type="checkbox" id="rec" style="width:auto"> Also record the route with <i>this</i> device's GPS (only if you are travelling with the truck)</label>
@@ -597,39 +603,39 @@ function driverCodeModal(t) {
 async function viewTrip(id, shared = false) {
   clearTimeout(window.__tripRefresh);
   if (!shared) shell("Trip", `<div class="empty"><span class="spin"></span></div>`);
-  else root.innerHTML = `<div class="main" style="font-size:14px"><div class="topbar"><a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a><h1 style="margin-left:14px;padding-left:14px;border-left:1px solid var(--line)">Trip report</h1><button class="theme-btn" data-theme-toggle type="button"></button></div><div class="content" style="margin:0 auto"><div id="view"><div class="empty"><span class="spin"></span></div></div></div></div>`;
+  else root.innerHTML = `<div class="main" style="font-size:14px"><div class="topbar"><a class="brand" href="/"><img src="/assets/logo.svg" alt="">BerryTwin</a><h1 style="margin-left:14px;padding-left:14px;border-left:1px solid var(--line)">Trip report</h1><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button></div><div class="content" style="margin:0 auto"><div id="view"><div class="empty"><span class="spin"></span></div></div></div></div>`;
   const rep = await api(shared ? "/share/" + id : "/trips/" + id, { noSignout: shared });
   const t = rep.trip, live = t.status === "live" && !shared;
   const lv = live ? await api(`/trips/${id}/live`).catch(() => null) : null;
   const recording = tracker.active() === t.id;
-  if (!shared) $(".topbar h1").innerHTML = `${esc(t.name)} ${live ? `<span class="pill live">Live</span>` : ""}`;
+  if (!shared) $(".topbar h1").innerHTML = `${U(t.name)} ${live ? `<span class="pill live">Live</span>` : ""}`;
   const lost = rep.link_events.filter(e => e.kind === "lost");
   const nextAt = Date.now() + REFRESH_MS;
   $("#view").innerHTML = `
-    <div class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start;gap:14px"><div class="grow"><div class="meta"><span>${icon("route", 15)}<b>${esc(t.from || "?")} → ${esc(t.to || "?")}</b></span><span>${esc(t.crop)}</span><span>${rep.distance_km} km</span><span>${icon("clock", 15)}${fmtTime(t.start)} – ${t.end ? fmtTime(t.end) : "now"}</span>
-      ${t.vehicle ? `<span>${icon("truck", 15)}${esc(t.vehicle)}</span>` : ""}${t.driver?.name || t.driver_name ? `<span>${icon("user", 15)}${esc(t.driver?.name || t.driver_name)}</span>` : ""}</div>
-      ${t.notes ? `<p class="small muted" style="margin:10px 0 0;display:flex;gap:6px">${icon("file", 15)}${esc(t.notes)}</p>` : ""}</div>
+    <div class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start;gap:14px"><div class="grow"><div class="meta"><span>${icon("route", 15)}<b>${U(t.from || "?")} → ${U(t.to || "?")}</b></span><span>${U(t.crop)}</span><span>${rep.distance_km} km</span><span>${icon("clock", 15)}${fmtTime(t.start)} – ${t.end ? fmtTime(t.end) : "now"}</span>
+      ${t.vehicle ? `<span>${icon("truck", 15)}${U(t.vehicle)}</span>` : ""}${t.driver?.name || t.driver_name ? `<span>${icon("user", 15)}${U(t.driver?.name || t.driver_name)}</span>` : ""}</div>
+      ${t.notes ? `<p class="small muted" style="margin:10px 0 0;display:flex;gap:6px">${icon("file", 15)}${U(t.notes)}</p>` : ""}</div>
       ${shared ? "" : `<div class="row" style="gap:6px">${live ? `<button class="btn sm" id="dcode">${icon("truck", 14)}Driver code</button>` + (recording ? `<span id="gpsState" class="small muted">Recording here</span>` : "") + `<button class="btn ghost sm" id="end">${icon("stop", 14)}End trip</button>` : ""}
         <button class="btn ghost sm" id="mail">${icon("mail", 14)}Email report</button><button class="btn ghost sm" id="share">${icon("share", 14)}Share</button><button class="btn ghost sm" id="csv">${icon("download", 14)}CSV</button><button class="btn danger sm icon" id="del" title="Delete trip" aria-label="Delete trip">${icon("trash", 14)}</button></div>`}</div></div>
-    ${lv ? `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:14px"><h3 class="grow" style="margin:0;display:flex;align-items:center;gap:8px;min-width:150px">${icon("activity", 16)}Live status</h3><span class="tiny muted" id="upd">Updated ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · next in 8 min</span><button class="btn ghost sm" id="rf">${icon("refresh", 14)}Refresh</button></div>
+    ${lv ? `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:14px"><h3 class="grow" style="margin:0;display:flex;align-items:center;gap:8px;min-width:150px">${icon("activity", 16)}Live status</h3><span class="tiny muted" id="upd">Updated <span data-no-tr>${new Date().toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}</span> · next in <b id="updN" style="font-weight:inherit">8</b> min</span><button class="btn ghost sm" id="rf">${icon("refresh", 14)}Refresh</button></div>
       <div class="grid g3" style="gap:10px;padding-bottom:12px">
-        <div><div class="tiny muted">Driver</div><b class="row" style="gap:7px;color:var(--ink)"><span class="dot ${lv.driver?.active ? "on" : ""}"></span>${lv.driver?.active ? esc(lv.driver.name || "Driver") + " connected" : lv.driver?.joined ? "Driver left" : "Not joined yet"}</b>
-          <div class="tiny muted">${lv.driver?.last_gps ? "last GPS " + fmtAgo(lv.driver.last_gps) : "no GPS from the driver yet"}</div>${lv.driver?.phone ? `<div class="row" style="gap:6px;margin-top:8px"><a class="btn ghost sm" href="tel:${esc(lv.driver.phone.replace(/\s/g, ""))}">${icon("phone", 14)}${esc(lv.driver.phone)}</a><a class="btn ghost sm" target="_blank" href="https://wa.me/${esc(waNumber(lv.driver.phone))}">WhatsApp</a></div>` : ""}</div>
+        <div><div class="tiny muted">Driver</div><b class="row" style="gap:7px;color:var(--ink)"><span class="dot ${lv.driver?.active ? "on" : ""}"></span>${lv.driver?.active ? `<span data-no-tr>${esc(lv.driver.name || T("Driver"))}</span> connected` : lv.driver?.joined ? "Driver left" : "Not joined yet"}</b>
+          <div class="tiny muted">${lv.driver?.last_gps ? "last GPS " + fmtAgo(lv.driver.last_gps) : "no GPS from the driver yet"}</div>${lv.driver?.phone ? `<div class="row" style="gap:6px;margin-top:8px"><a class="btn ghost sm" href="tel:${esc(lv.driver.phone.replace(/\s/g, ""))}">${icon("phone", 14)}${U(lv.driver.phone)}</a><a class="btn ghost sm" target="_blank" href="https://wa.me/${esc(waNumber(lv.driver.phone))}">WhatsApp</a></div>` : ""}</div>
         <div><div class="tiny muted">Position</div><b>${lv.position ? `${lv.position[1].toFixed(4)}, ${lv.position[2].toFixed(4)}` : "–"}</b><div class="tiny muted">${lv.position ? (lv.position[3] != null ? Math.round(lv.position[3]) + " km/h · " : "") + fmtAgo(lv.position[0] * 1000) : ""}</div></div>
         <div><div class="tiny muted">Hotspot</div><b>${lost.length ? `lost ${lost.length}× this trip` : "no drops so far"}</b></div></div>
-      <div class="lst">${lv.devices.map(d => `<div class="small"><b class="grow">${esc(d.name)}${d.label ? ` <span class="muted">(${esc(d.label)})</span>` : ""}</b>
+      <div class="lst">${lv.devices.map(d => `<div class="small"><b class="grow">${U(d.name)}${d.label ? ` <span class="muted">(${U(d.label)})</span>` : ""}</b>
         ${linkPill(d.link)}<span class="muted">${d.last_upload ? "synced " + fmtAgo(d.last_upload) : "not synced yet"}</span><span>${batIcon(d.battery)}</span>${d.driver_ble?.connected && Date.now() - d.driver_ble.t < 15 * 60000 ? `<span class="pill info">Driver's phone nearby</span>` : ""}</div>`).join("")}</div></div>` : ""}
     ${!shared && (t.driver?.joined || lv?.driver?.joined || live) ? `<div class="card" id="chat" style="margin-bottom:16px"></div>` : ""}
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:16px">${rep.summary.map(s => `<div class="card"><div class="row"><div class="grade ${s.grade}">${s.grade}</div><div class="grow"><b style="color:var(--ink)">${esc(s.name)}</b><div class="tiny muted">${esc(s.label || "")} · score ${s.score}/100</div></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:16px">${rep.summary.map(s => `<div class="card"><div class="row"><div class="grade ${s.grade}">${s.grade}</div><div class="grow"><b style="color:var(--ink)">${U(s.name)}</b><div class="tiny muted">${U(s.label || "")} · score ${s.score}/100</div></div></div>
       <div class="kv small" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2)"><b>Hard knocks</b><span>${s.bad} (of ${s.shocks} knocks), peak ${s.peak_g} g</span><b>Temperature</b><span>${s.temp_avg ?? "–"} °C avg, ${s.temp_min ?? "–"}–${s.temp_max ?? "–"} °C</span>
       <b>Time too warm</b><span>${s.minutes_warm} min</span><b>Max squeeze</b><span>${s.squeeze_max}%</span><b>Hotspot lost</b><span>${s.lost_count || 0}× · ${s.offline_minutes || 0} min offline</span><b>Readings</b><span>${s.rows}</span></div></div>`).join("") || `<div class="card muted small">No berries on this trip.</div>`}</div>
     <div class="card" style="padding:10px;margin-bottom:16px"><div id="map" class="map"></div><div class="legend"><span><i style="background:#15803d"></i>Start</span><span><i style="background:#0f172a"></i>${live ? "Now" : "End"}</span><span><i style="background:#d97706"></i>Knock / squeeze warning</span><span><i style="background:#dc2626"></i>Hard knock / crushed</span><span><i style="background:#6d28d9"></i>Hotspot lost</span><span><i class="ln"></i>No hotspot</span><span><i style="background:#1d4ed8"></i>Hotspot back</span><span class="grow"></span><span>${rep.gps.length} GPS points · ${rep.events.length} events</span></div></div>
     <div class="grid g2"><div class="card"><h3>Knocks (g)</h3><canvas class="chart" id="tg"></canvas></div><div class="card"><h3>Temperature (°C)</h3><canvas class="chart" id="tt"></canvas></div></div>
     <div class="card" style="margin-top:16px;padding:0;overflow-x:auto"><h3 style="padding:16px 14px 6px">Hotspot connection</h3><table class="t"><tr><th>Time</th><th>Berry</th><th>What</th><th>Where</th></tr>
-      ${rep.link_events.slice().reverse().map(e => `<tr><td class="small">${fmtTime(e.t)}</td><td>${esc(e.name)}</td><td>${e.kind === "lost" ? `<span class="pill vio">Lost${e.src === "server" ? " (no sync)" : ""}</span>` : `<span class="pill info">Back${e.minutes != null ? " after " + e.minutes + " min" : ""}</span>`}</td>
+      ${rep.link_events.slice().reverse().map(e => `<tr><td class="small">${fmtTime(e.t)}</td><td>${U(e.name)}</td><td>${e.kind === "lost" ? `<span class="pill vio">Lost${e.src === "server" ? " (no sync)" : ""}</span>` : `<span class="pill info">Back${e.minutes != null ? " after " + e.minutes + " min" : ""}</span>`}</td>
         <td class="small">${e.lat != null ? `<a href="https://maps.google.com/?q=${e.lat},${e.lon}" target="_blank">${e.lat.toFixed(4)}, ${e.lon.toFixed(4)}</a>` : "no GPS fix"}</td></tr>`).join("") || `<tr><td colspan="4" class="muted small">The berries never lost the driver's hotspot.</td></tr>`}</table></div>
     <div class="card" style="margin-top:16px;padding:0;overflow-x:auto"><h3 style="padding:16px 14px 6px">Damage events</h3><table class="t"><tr><th>Time</th><th>Berry</th><th>What</th><th>Speed</th><th>Where</th></tr>
-      ${rep.events.slice(-300).reverse().map(e => `<tr><td class="small">${fmtTime(e.t)}</td><td>${esc(e.name)}</td><td><span class="pill ${e.level === "bad" ? "bad" : "warn"}">${e.kind === "shock" ? e.g + " g knock" : e.sq + "% squeeze"}</span></td>
+      ${rep.events.slice(-300).reverse().map(e => `<tr><td class="small">${fmtTime(e.t)}</td><td>${U(e.name)}</td><td><span class="pill ${e.level === "bad" ? "bad" : "warn"}">${e.kind === "shock" ? e.g + " g knock" : e.sq + "% squeeze"}</span></td>
       <td class="small">${e.speed != null ? Math.round(e.speed) + " km/h" : "–"}</td><td class="small">${e.lat != null ? `<a href="https://maps.google.com/?q=${e.lat},${e.lon}" target="_blank">${e.lat.toFixed(4)}, ${e.lon.toFixed(4)}</a>` : "no GPS fix"}</td></tr>`).join("") || `<tr><td colspan="5" class="muted small">No knocks or squeezes over the limits.</td></tr>`}</table></div>
     <p class="tiny muted" style="margin-top:12px">${esc(rep.method)} Berries sync every 8 minutes through the driver's hotspot; GPS comes from the driver's phone.</p>`;
   if (map) { map.remove(); map = null; }
@@ -645,18 +651,18 @@ async function viewTrip(id, shared = false) {
   for (const e of rep.link_events.filter(x => x.kind === "lost")) {
     const back = rep.link_events.find(x => x.kind === "back" && x.device === e.device && x.t > e.t);
     const seg = rep.gps.filter(p => p[0] >= e.t && p[0] <= (back ? back.t : 9e9)).map(p => [p[1], p[2]]);
-    if (seg.length > 1) L.polyline(seg, { color: "#6d28d9", weight: 6, opacity: .75, dashArray: "8 8" }).addTo(map).bindPopup(`${esc(e.name)}: no hotspot${back && back.minutes != null ? " for " + back.minutes + " min" : ""}`);
+    if (seg.length > 1) L.polyline(seg, { color: "#6d28d9", weight: 6, opacity: .75, dashArray: "8 8" }).addTo(map).bindPopup(`${U(e.name)}: no hotspot${back && back.minutes != null ? " for " + back.minutes + " min" : ""}`);
   }
   const evPts = [];
   for (const e of rep.link_events) if (e.lat != null) {
     evPts.push([e.lat, e.lon]);
     L.circleMarker([e.lat, e.lon], { radius: 8, color: "#fff", weight: 2, fillColor: e.kind === "lost" ? "#6d28d9" : "#1d4ed8", fillOpacity: .95 })
-      .addTo(map).bindPopup(`<b>${esc(e.name)}</b><br>${e.kind === "lost" ? "Hotspot lost" : "Hotspot back" + (e.minutes != null ? " after " + e.minutes + " min" : "")}<br>${fmtTime(e.t)}`);
+      .addTo(map).bindPopup(`<b>${U(e.name)}</b><br>${e.kind === "lost" ? "Hotspot lost" : "Hotspot back" + (e.minutes != null ? " after " + e.minutes + " min" : "")}<br>${fmtTime(e.t)}`);
   }
   for (const e of rep.events) if (e.lat != null) {
     evPts.push([e.lat, e.lon]);
     L.circleMarker([e.lat, e.lon], { radius: e.level === "bad" ? 10 : 7, color: "#fff", weight: 2, fillColor: e.level === "bad" ? "#dc2626" : "#d97706", fillOpacity: .95 })
-      .addTo(map).bindPopup(`<b>${esc(e.name)}</b><br>${e.kind === "shock" ? e.g + " g knock" : e.sq + "% squeeze"}<br>${fmtTime(e.t)}${e.speed != null ? "<br>" + Math.round(e.speed) + " km/h" : ""}`);
+      .addTo(map).bindPopup(`<b>${U(e.name)}</b><br>${e.kind === "shock" ? e.g + " g knock" : e.sq + "% squeeze"}<br>${fmtTime(e.t)}${e.speed != null ? "<br>" + Math.round(e.speed) + " km/h" : ""}`);
   }
   const all = [...line, ...evPts];
   if (all.length) map.fitBounds(all, { padding: [30, 30] }); else map.setView([22.99, 72.6], 7);
@@ -668,7 +674,7 @@ async function viewTrip(id, shared = false) {
   if ($("#chat")) driverChat(id, live, lv);
   on("#rf", () => viewTrip(id));
   if (live && store.get("showDriverCode") === t.id) { store.del("showDriverCode"); driverCodeModal(t); }
-  on("#end", async () => { if (!confirm("End this trip? The driver's code stops working.")) return; await tracker.stop(); await api(`/trips/${id}/end`, { body: {} }); toast("Trip ended"); viewTrip(id); });
+  on("#end", async () => { if (!confirm(T("End this trip? The driver's code stops working."))) return; await tracker.stop(); await api(`/trips/${id}/end`, { body: {} }); toast("Trip ended"); viewTrip(id); });
   on("#mail", () => modal(`<h2>Email this report</h2><div class="field"><label>Send to</label><input id="mto" type="email" value="${esc(me?.email || "")}"></div><div class="row" style="justify-content:flex-end"><button class="btn" id="msend">Send</button></div>`,
     (m, close) => $("#msend", m).onclick = async e => { busy(e.target, true); try { const r = await api(`/trips/${id}/email`, { body: { to: $("#mto", m).value } }); toast("Sent to " + r.sent_to); close(); } catch (er) { toast(er.message); busy(e.target, false); } }));
   on("#share", async () => { const r = await api(`/trips/${id}/share`, { body: {} }); const url = location.origin + "/app/#/shared/" + r.share;
@@ -676,9 +682,9 @@ async function viewTrip(id, shared = false) {
       (m, close) => { $("#scp", m).onclick = () => { navigator.clipboard?.writeText(url); toast("Copied"); }; $("#soff", m).onclick = async () => { await api(`/trips/${id}/share`, { body: { off: true } }); toast("Link turned off"); close(); }; }); });
   on("#csv", () => { const rows = []; for (const d of rep.devices) for (const r of d.rows) rows.push([d.name, new Date(r[0] * 1000).toISOString(), ...r.slice(1), r[5] & 4 ? "hotspot lost" : r[5] & 8 ? "hotspot back" : ""]);
     downloadCsv(`${t.name}.csv`, ["berry", "time", "knock_g", "temp_c", "squeeze_pct", "battery_pct", "flags", "note"], rows); });
-  on("#del", async () => { if (!confirm("Delete this trip and its GPS track? Berry readings are kept.")) return; await api(`/trips/${id}/delete`, { body: {} }); location.hash = "#/trips"; });
+  on("#del", async () => { if (!confirm(T("Delete this trip and its GPS track? Berry readings are kept."))) return; await api(`/trips/${id}/delete`, { body: {} }); location.hash = "#/trips"; });
   if (live) {
-    const tick = () => { const el = $("#upd"); if (!el) return; const m = Math.max(0, Math.ceil((nextAt - Date.now()) / 60000)); el.textContent = el.textContent.replace(/next in .*/, "next in " + m + " min"); };
+    const tick = () => { const el = $("#updN"); if (!el) return; el.textContent = Math.max(0, Math.ceil((nextAt - Date.now()) / 60000)); };
     window.__tripTick && clearInterval(window.__tripTick); window.__tripTick = setInterval(tick, 30000);
     window.__tripRefresh = setTimeout(() => { if (location.hash === "#/trip/" + id) viewTrip(id); }, REFRESH_MS);
   }
@@ -688,7 +694,8 @@ async function viewTrip(id, shared = false) {
    The driver's app reads the owner's messages aloud, translated into the driver's language;
    the driver replies by typing or with one-tap replies. Replies are shown here with an English
    translation when they were written in another language. */
-const LANG_NAME = { en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi" };
+const LANG_NAME = { en: "English", hi: "Hindi", bn: "Bengali", mr: "Marathi", te: "Telugu", ta: "Tamil", gu: "Gujarati", ur: "Urdu", kn: "Kannada", or: "Odia", ml: "Malayalam", pa: "Punjabi", as: "Assamese" };
+const myLang = () => (window.btI18n && window.btI18n.lang) || "en";
 const waNumber = p => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d; };
 const OWNER_QUICK = ["Please call me", "Where are you now?", "Drive slowly on bad roads", "Please stop and check the crates", "Keep your hotspot on", "Thank you"];
 async function driverChat(id, live, lv) {
@@ -704,8 +711,8 @@ async function driverChat(id, live, lv) {
     const mine = m.from === "owner", showOrig = st.orig.has(m.id);
     const body = mine ? m.text : (showOrig || !m.translated ? m.text : m.shown);
     const tick = mine ? (m.read_driver ? `<span title="Read by the driver">${icon("check", 12)}${icon("check", 12)}</span>` : `<span title="Sent">${icon("check", 12)}</span>`) : "";
-    return `<div class="msg ${mine ? "me" : "them"}"><div class="b">${esc(body)}${m.quick ? ` <span class="tiny muted">· quick reply</span>` : ""}</div>
-      <div class="m">${fmtAgo(m.t)}${!mine && m.translated ? ` · <a href="#" data-orig="${m.id}">${showOrig ? "show translation" : "translated from " + (LANG_NAME[m.lang] || m.lang) + " · show original"}</a>` : ""} ${tick}</div></div>`;
+    return `<div class="msg ${mine ? "me" : "them"}"><div class="b">${U(body)}${m.quick ? ` <span class="tiny muted">· quick reply</span>` : ""}</div>
+      <div class="m"><span>${fmtAgo(m.t)}</span>${!mine && m.translated ? ` · <a href="#" data-orig="${m.id}">${showOrig ? "show translation" : "translated from " + (LANG_NAME[m.lang] || m.lang) + " · show original"}</a>` : ""} ${tick}</div></div>`;
   };
   const paint = () => {
     list.innerHTML = st.msgs.length ? st.msgs.map(bubble).join("") : `<div class="small muted" style="padding:14px 4px">No messages yet. ${live ? "Your messages are read aloud to the driver in their language." : ""}</div>`;
@@ -714,11 +721,11 @@ async function driverChat(id, live, lv) {
   };
   const load = async () => {
     try {
-      const j = await api(`/trips/${id}/messages?lang=en${st.since ? "&since=" + st.since : ""}`);
+      const j = await api(`/trips/${id}/messages?lang=${myLang()}${st.since ? "&since=" + st.since : ""}`);
       if (!st.since) st.msgs = j.messages; else for (const m of j.messages) { const i = st.msgs.findIndex(x => x.id === m.id); i >= 0 ? st.msgs[i] = m : st.msgs.push(m); }
       if (st.msgs.length) st.since = Math.max(...st.msgs.map(m => m.t)) - 1;
       const d = j.driver;
-      $("#chatLang", box).textContent = d ? `${d.name || "Driver"} reads in ${LANG_NAME[d.lang] || "English"}${d.active ? "" : " · not in the app right now"}` : "";
+      $("#chatLang", box).innerHTML = d ? `<span data-no-tr>${esc(d.name || T("Driver"))}</span> reads in ${LANG_NAME[d.lang] || "English"}${d.active ? "" : " · not in the app right now"}` : "";
       paint();
     } catch (e) { list.innerHTML = `<div class="small muted">${esc(e.message)}</div>`; }
   };
@@ -742,7 +749,7 @@ async function viewAlerts() {
   shell("Alerts", `<div class="empty"><span class="spin"></span></div>`, `<button class="btn ghost" id="rd">${icon("check", 15)}Mark all read</button>`);
   const j = await api("/alerts");
   $("#view").innerHTML = j.alerts.length ? `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>When</th><th>Berry</th><th>Alert</th><th></th></tr>
-    ${j.alerts.map(a => `<tr style="${a.read ? "" : "font-weight:600"}"><td class="small">${fmtTime(a.t)}</td><td>${esc(a.name)}</td><td><span class="pill ${a.level === "bad" ? "bad" : a.level === "info" ? "info" : "warn"}" style="text-transform:capitalize;margin-right:6px">${a.kind}</span> ${esc(a.text)}</td><td style="text-align:right">${a.trip ? `<a href="#/trip/${a.trip}" class="small" style="display:inline-flex;align-items:center;gap:4px">Open chat${icon("arrow-right", 13)}</a>` : `<a href="#/berry/${a.device}" class="small" style="display:inline-flex;align-items:center;gap:4px">View berry${icon("arrow-right", 13)}</a>`}</td></tr>`).join("")}</table></div>`
+    ${j.alerts.map(a => `<tr style="${a.read ? "" : "font-weight:600"}"><td class="small">${fmtTime(a.t)}</td><td>${U(a.name)}</td><td><span class="pill ${a.level === "bad" ? "bad" : a.level === "info" ? "info" : "warn"}" style="text-transform:capitalize;margin-right:6px">${a.kind}</span> <span>${a.kind === "message" ? U(a.text) : esc(a.text)}</span></td><td style="text-align:right">${a.trip ? `<a href="#/trip/${a.trip}" class="small" style="display:inline-flex;align-items:center;gap:4px">Open chat${icon("arrow-right", 13)}</a>` : `<a href="#/berry/${a.device}" class="small" style="display:inline-flex;align-items:center;gap:4px">View berry${icon("arrow-right", 13)}</a>`}</td></tr>`).join("")}</table></div>`
     : `<div class="card empty"><div class="big">${icon("bell")}</div><b>No alerts yet</b>Alerts appear here when a berry is knocked hard, crushed or gets too warm.</div>`;
   $("#rd").onclick = async () => { await api("/alerts/read", { body: {} }); unread = 0; viewAlerts(); };
 }
@@ -754,17 +761,20 @@ async function viewAccount() {
   $("#view").innerHTML = `<div class="grid g2">
     <form class="card" id="prof"><h3>Profile</h3><div class="field"><label>Email</label><input value="${esc(a.email)}" disabled></div>
       <div class="field"><label>Name</label><input name="name" value="${esc(a.name)}"></div><div class="field"><label>Farm / company</label><input name="org" value="${esc(a.org)}"></div>
-      <div class="grid g2" style="gap:10px"><div class="field"><label>Phone</label><input name="phone" value="${esc(a.phone)}"></div><div class="field"><label>Role</label><select name="role">${["farmer", "transporter", "buyer", "researcher"].map(r => `<option ${a.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></div></div>
+      <div class="grid g2" style="gap:10px"><div class="field"><label>Phone</label><input name="phone" value="${esc(a.phone)}"></div><div class="field"><label>Role</label><select name="role">${["farmer", "transporter", "buyer", "researcher"].map(r => `<option value="${r}" ${a.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></div></div>
       <button class="btn">Save</button></form>
     <div class="card"><h3>Kit</h3><p class="muted small">${m.slots ? `Your kit${a.kits.length > 1 ? "s allow" : " allows"} <b>${m.slots}</b> berries; ${m.paired} paired.` : "No kit activated yet."}</p>
       <form id="act" class="row" style="flex-wrap:nowrap"><input name="code" placeholder="BT-XXXX-XXXX-XXXX" style="text-transform:uppercase"><button class="btn">Activate</button></form>
+      <h3 style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2)">Language</h3>
+      <p class="muted small">The app's words, and the driver's replies, are shown in this language.</p>
+      <select data-lang-picker class="lang-sel" aria-label="Language"></select>
       <h3 style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2)">Notifications</h3>
       <label class="row" style="font-weight:500"><input type="checkbox" id="ae" ${a.settings.alert_email !== false ? "checked" : ""} style="width:auto"> Email me about hard knocks and crushing (at most once an hour per berry)</label>
-      <h3 style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2)">This app</h3><p class="small muted">BerryTwin ${esc(RUNNING)} · ${PLATFORM}${updateInfo ? ` · latest ${esc(updateInfo.latest)}` : ""}</p>
+      <h3 style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2)">This app</h3><p class="small muted">BerryTwin ${U(RUNNING)} · ${U(PLATFORM)}${updateInfo ? ` · latest ${U(updateInfo.latest)}` : ""}</p>
       <div class="row"><button class="btn ghost sm" id="chk">Check for updates</button>${PLATFORM === "web" ? `<a class="btn ghost sm" href="/download/" target="_blank">Get the apps</a>` : ""}${bleSupported().ok ? "" : ""}<a class="btn ghost sm" href="#/flash">USB setup tool</a><a class="btn ghost sm" href="#/help">Help & video</a></div></div>
-    <div class="card"><h3>Signed-in devices</h3>${s.sessions.map(x => `<div class="row small" style="padding:7px 0;border-top:1px solid var(--line-2)"><span class="grow">${esc(x.client || "?")} · ${esc((x.ua || "").slice(0, 46))}</span><span class="muted">${fmtTime(x.issued)}</span>${x.current ? `<span class="pill ok">This device</span>` : ""}</div>`).join("")}
+    <div class="card"><h3>Signed-in devices</h3>${s.sessions.map(x => `<div class="row small" style="padding:7px 0;border-top:1px solid var(--line-2)"><span class="grow">${U(x.client || "?")} · ${U((x.ua || "").slice(0, 46))}</span><span class="muted">${fmtTime(x.issued)}</span>${x.current ? `<span class="pill ok">This device</span>` : ""}</div>`).join("")}
       <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="others">Sign out other devices</button><button class="btn danger sm" id="so">Sign out</button></div></div>
-    <div class="card"><h3>Support</h3>${tk.tickets.slice(0, 5).map(t => `<div class="small" style="padding:7px 0;border-top:1px solid var(--line-2)"><b>${t.id}</b> · ${esc(t.topic)} <span class="pill ${t.status === "open" ? "warn" : "ok"}">${t.status}</span>${t.replies.length ? `<div class="muted">Reply: ${esc(t.replies[t.replies.length - 1].text.slice(0, 120))}</div>` : ""}</div>`).join("") || `<p class="small muted">No messages.</p>`}
+    <div class="card"><h3>Support</h3>${tk.tickets.slice(0, 5).map(t => `<div class="small" style="padding:7px 0;border-top:1px solid var(--line-2)"><b>${t.id}</b> · ${U(t.topic)} <span class="pill ${t.status === "open" ? "warn" : "ok"}">${t.status}</span>${t.replies.length ? `<div class="muted">Reply: ${U(t.replies[t.replies.length - 1].text.slice(0, 120))}</div>` : ""}</div>`).join("") || `<p class="small muted">No messages.</p>`}
       <a class="btn ghost sm" href="/support/?email=${encodeURIComponent(a.email)}" target="_blank" style="margin-top:10px">Contact support</a></div></div>`;
   $("#prof").onsubmit = async e => { e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target)); await api("/me", { body: fd }); toast("Saved"); };
   $("#act").onsubmit = async e => { e.preventDefault(); try { const r = await api("/kit/activate", { body: { code: new FormData(e.target).get("code") } }); toast(`Kit activated — ${r.slots} berry slots`); viewAccount(); } catch (er) { toast(er.message); } };
@@ -817,6 +827,7 @@ const WALK = [
   ["cpu", "Welcome to BerryTwin", "A strawberry-shaped logger rides in the punnet and feels every knock, squeeze and temperature change on the way to market."],
   ["key", "Activate & pair", "Account → enter the kit code from the box. Then switch a berry on, hold its BOOT button for 2 seconds (3 blinks) and tap Berries → Pair a berry."],
   ["truck", "Start a trip, send the driver code", "Trips → New trip. You get a 6-letter code: send it to the driver on WhatsApp. The driver opens BerryTwin Driver, types the code and keeps the phone hotspot on."],
+  ["message", "Message the driver", "Open a live trip and write to the driver, or tap a quick message. Their app reads it aloud in their own language. Their replies show here, translated into yours. The driver's phone number is on the trip page, with Call and WhatsApp buttons."],
   ["map", "Watch it live", "The berries sync through the driver's hotspot every 8 minutes and the map follows the driver's phone. If the hotspot drops, you'll see when and where in purple."],
   ["award", "Read the report", "After the trip: a bruise map, an A–D grade for every berry, and a report to email or share. Firmware updates install over Bluetooth when the app says so."]
 ];
@@ -824,7 +835,12 @@ function walkthrough(force = false) {
   if (!force && store.get("walked")) return;
   if (NATIVE && NATIVE.app === "owner" && !force) return;          // the phone app shows its own native walkthrough
   let i = 0;
-  const close = modal(`<div id="wk"></div>`, (m, closeFn) => {
+  const close = modal(`<div id="wk"></div>`, (m, closeFn0) => {
+    const onKey = e => { if (e.key === "Escape") { e.preventDefault(); store.set("walked", true); closeFn(); } };
+    const closeFn = () => { document.removeEventListener("keydown", onKey, true); closeFn0(); };
+    document.addEventListener("keydown", onKey, true);
+    // closing by clicking outside also counts as seen
+    m.parentNode.addEventListener("click", e => { if (e.target === m.parentNode) { store.set("walked", true); document.removeEventListener("keydown", onKey, true); } });
     const draw = () => {
       const [ic, h, p] = WALK[i];
       $("#wk", m).innerHTML = `<div class="center"><div class="ic-circle lg acc" style="margin-top:6px">${icon(ic, 24)}</div><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.06em">Step ${i + 1} of ${WALK.length}</div><h2 style="margin-top:6px">${h}</h2><p class="muted" style="max-width:420px;margin:0 auto 1em">${p}</p>
@@ -861,7 +877,7 @@ let rendering = false;
 async function render() {
   const h = location.hash || "#/";
   const shared = h.match(/^#\/shared\/([0-9a-f]{20})/);
-  if (shared) { try { await viewTrip(shared[1], true); } catch (e) { root.innerHTML = `<div class="auth-wrap"><button class="theme-btn" data-theme-toggle type="button"></button><div class="card">${esc(e.message)}</div></div>`; } return; }
+  if (shared) { try { await viewTrip(shared[1], true); } catch (e) { root.innerHTML = `<div class="auth-wrap"><button data-lang-picker></button><button class="theme-btn" data-theme-toggle type="button"></button><div class="card">${esc(e.message)}</div></div>`; } return; }
   if (IPHONE_WRONG_DEVICE) return viewIphoneOnly();
   if (IPHONE_MODE && !STANDALONE && !store.get("iphoneSkipInstall")) return viewIphoneInstall(render);
   if (GATED) return viewGate();

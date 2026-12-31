@@ -177,7 +177,7 @@ function pills() {
   const bp = $("#berryPill"), ap = $("#acctPill");
   if (B.connected) { bp.className = "pill ok"; bp.innerHTML = I("bluetooth") + esc(`${B.name || "berry"}${B.info ? " · " + B.info.fw + " · " + B.info.bat + "%" : ""}`); }
   else { bp.className = "pill"; bp.innerHTML = I("bluetooth") + "No berry"; }
-  if (session && account) { ap.className = "pill ok"; ap.innerHTML = I("user") + esc(account.email); } else { ap.className = "pill"; ap.innerHTML = I("user") + "Signed out"; }
+  if (session && account) { ap.className = "pill ok"; ap.innerHTML = I("user") + `<span data-no-tr>${esc(account.email)}</span>`; } else { ap.className = "pill"; ap.innerHTML = I("user") + "Signed out"; }
   const np = $("#netPill"); np.className = "pill " + (navigator.onLine ? "ok" : "bad"); np.innerHTML = `<span class="sdot"></span>${navigator.onLine ? "Online" : "Offline"}`;
   $("#sideFoot").innerHTML = `BerryTwin ${esc(VER)}<br>${window.btDev ? esc(btDev.info.platform + "-" + btDev.info.arch) + " · Electron " + esc(btDev.info.electron) : "browser preview"}`;
 }
@@ -195,6 +195,7 @@ function showSection(s) {
   $$(".sec").forEach(x => x.classList.toggle("hide", x.id !== "sec-" + s));
   if (s === "dashboard") ensureDash();
   if (s === "tools") { if (!/^#\/\w/.test(location.hash)) location.hash = "#/devices"; else route(); }
+  if (s === "tools") devWalkFirst();
   if (s === "help") renderHelp();
   store.set("section", s);
 }
@@ -257,7 +258,7 @@ VIEWS.devices = v => {
   const i = B.info;
   v.innerHTML = head("Devices", "Scan, connect and manage a berry over Bluetooth") + `
   <div class="card" style="margin-bottom:18px"><div class="row">
-    ${B.connected ? `<span class="pill ok"><span class="sdot"></span>Connected</span><b>${esc(B.name)}</b><span class="grow"></span>
+    ${B.connected ? `<span class="pill ok"><span class="sdot"></span>Connected</span><b data-no-tr>${esc(B.name)}</b><span class="grow"></span>
       <button class="btn ghost sm" id="refresh">${I("refresh")} Refresh info</button><button class="btn ghost sm" id="disc">Disconnect</button>`
       : `<button class="btn" data-connect>${I("search")} Scan &amp; connect</button>
          <label class="inline"><input type="checkbox" id="scanAll" ${store.get("scanAll") ? "checked" : ""}> show every Bluetooth device (not only “BerryTwin…”)</label>`}
@@ -1101,27 +1102,106 @@ function renderHelp() {
   $("#upd").onclick = () => window.btDesktop ? btDesktop.checkUpdate() : toast("Updates are checked by the desktop app");
   $("#sup").onclick = () => ext(BASE + "/support/");
 }
+/* Each line is one whole sentence, so it translates as a whole (assets/i18n.js). */
 const WT = [
-  ["logo", "Welcome to BerryTwin", "This app has three parts in the top bar: <b>Dashboard</b> (your trips and berries, live from the cloud), <b>Developer tools</b> (manage and test berries over Bluetooth and USB) and <b>Help</b> (setup video and steps)."],
-  ["monitor", "Dashboard", "Sign in with your email and the 6-digit code we send. Create trips, share the driver code, and watch berries live — data refreshes every <b>8 minutes</b>, GPS comes from the driver's phone."],
-  ["bluetooth", "Connect a berry", "Developer tools → <b>Devices</b> → Scan &amp; connect. Keep the berry within 2 m. To pair it to an account, hold its <b>BOOT</b> button for 2 seconds first. On a Mac, allow Bluetooth for BerryTwin when asked."],
-  ["wrench", "Test and manage", "Watch <b>Live sensors</b>, send raw commands in the <b>BLE console</b>, tune thresholds in <b>Config</b>, save hotspots, pull the <b>Log</b>, and update <b>Firmware</b> over Bluetooth or USB. The <b>Serial monitor</b> shows the board's boot line."],
-  ["truck", "No hardware? Simulate", "The <b>Simulator</b> makes a realistic Mahabaleshwar → Ahmedabad trip with knocks, temperatures and hotspot drop-outs, and can upload it to your account to try the Dashboard. Reopen this walkthrough any time from <b>Help</b>."]
+  ["logo", "Welcome to BerryTwin", ["This app has three parts in the top bar: Dashboard, Developer tools and Help.", "Dashboard shows your trips and berries, live from the cloud.", "Developer tools manage and test berries over Bluetooth and USB.", "Help has the setup video and steps."]],
+  ["monitor", "Dashboard", ["Sign in with your email and the 6-digit code we send.", "Create trips, share the driver code, message the driver and watch berries live.", "Data refreshes every 8 minutes, and GPS comes from the driver's phone."]],
+  ["globe", "The top bar", ["Online shows whether this computer has the internet.", "The berry badge shows the berry connected over Bluetooth, and the account badge shows who is signed in.", "Click a badge to open its tool.", "Use the globe button to pick your language.", "The app checks for updates by itself, or use Help → Check for updates."]],
+  ["bluetooth", "Connect a berry", ["Open Developer tools → Devices and click Scan & connect.", "Keep the berry within 2 metres.", "To pair it to an account, hold its BOOT button for 2 seconds first.", "On a Mac, allow Bluetooth for BerryTwin when asked."]],
+  ["wrench", "Test and manage", ["Watch Live sensors, send raw commands in the BLE console and tune thresholds in Config.", "Save hotspots, pull the Log, and update Firmware over Bluetooth or USB.", "The Serial monitor shows the board's boot line."]],
+  ["truck", "No hardware? Simulate", ["The Simulator makes a realistic Mahabaleshwar → Ahmedabad trip with knocks, temperatures and hotspot drop-outs.", "It can upload the trip to your account so you can try the Dashboard.", "Reopen this walkthrough any time from Help."]]
 ];
 function walkthrough(i = 0) {
   document.querySelectorAll(".modal-bg.wt").forEach(x => x.remove());
-  const [ic, t, body] = WT[i];
-  const close = modal(`<div class="wt-ic">${ic === "logo" ? `<img src="logo.svg" alt="">` : I(ic)}</div><div class="wt-step">Step ${i + 1} of ${WT.length}</div><h2 class="wt-h">${t}</h2><p class="wt-p">${body}</p>
+  const [ic, t, lines] = WT[i];
+  const close = modal(`<div class="wt-ic">${ic === "logo" ? `<img src="logo.svg" alt="">` : I(ic)}</div><div class="wt-step">Step ${i + 1} of ${WT.length}</div><h2 class="wt-h">${t}</h2><p class="wt-p">${lines.map(x => `<span>${esc(x)}</span>`).join(" ")}</p>
     <div class="wt-dots">${WT.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
     <div class="row"><button class="btn text" id="wSkip">Skip</button><span class="grow"></span>${i ? `<button class="btn ghost" id="wBack">Back</button>` : ""}<button class="btn" id="wNext">${i === WT.length - 1 ? "Done" : "Next"}</button></div>`,
     (m, cl) => {
       m.classList.add("wt");
-      const done = () => { store.set("walkthroughDone", true); cl(); };
-      $("#wSkip", m).onclick = done; $("#wNext", m).onclick = () => { if (i === WT.length - 1) done(); else { cl(); walkthrough(i + 1); } };
-      const b = $("#wBack", m); if (b) b.onclick = () => { cl(); walkthrough(i - 1); };
+      const onKey = e => { if (e.key === "Escape") { e.preventDefault(); done(); } };
+      const shut = () => { document.removeEventListener("keydown", onKey, true); cl(); };
+      const done = () => { store.set("walkthroughDone", true); shut(); };
+      document.addEventListener("keydown", onKey, true);
+      m.addEventListener("click", e => { if (e.target === m) { store.set("walkthroughDone", true); document.removeEventListener("keydown", onKey, true); } });
+      $("#wSkip", m).onclick = done; $("#wNext", m).onclick = () => { if (i === WT.length - 1) done(); else { shut(); walkthrough(i + 1); } };
+      const b = $("#wBack", m); if (b) b.onclick = () => { shut(); walkthrough(i - 1); };
     });
   return close;
 }
+
+/* =================== Developer tools walkthrough (first visit + "Walkthrough" in the menu) =================== */
+const DW_KEY = "bt.devtools.walked";
+const dwSeen = () => { try { return !!localStorage.getItem(DW_KEY); } catch { return false; } };
+const dwMark = () => { try { localStorage.setItem(DW_KEY, "1"); } catch {} };
+const dwSvg = inner => `<svg class="wt-art" viewBox="0 0 240 120" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const dwBerry = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="a s" d="M0-13C11-13 15-4 12 5 9 13 3 18 0 18-3 18-9 13-12 5-15-4-11-13 0-13z"/><path class="a" d="M-8-15 0-9 8-15M0-9v-6"/><g class="af"><circle cx="-4" cy="-2" r="1.3"/><circle cx="4" cy="-2" r="1.3"/><circle cx="0" cy="5" r="1.3"/><circle cx="-5" cy="9" r="1.3"/><circle cx="5" cy="9" r="1.3"/></g></g>`;
+const DW_ART = {
+  intro: `<rect x="30" y="14" width="180" height="92" rx="8"/><path d="M78 14v92"/><path d="M42 32h24M42 58h24M42 70h24M42 82h24"/><rect class="a s" x="38" y="38" width="32" height="12" rx="3"/><path class="a" d="M44 44h20"/><rect x="92" y="28" width="104" height="16" rx="3"/><rect x="92" y="52" width="48" height="40" rx="4"/><rect x="148" y="52" width="48" height="40" rx="4"/><path class="a" d="M100 80l10-10 8 6 14-14"/>`,
+  devices: `<rect x="24" y="30" width="80" height="52" rx="4"/><path d="M14 90h100"/><path class="a" d="m56 46 16 16-8 8V38l8 8-16 16"/><path class="a" d="M124 46a20 20 0 0 1 0 28M136 38a32 32 0 0 1 0 44" stroke-dasharray="2 6"/>${dwBerry(184, 58, 1.7)}`,
+  console: `<rect x="36" y="16" width="168" height="88" rx="8"/><path d="M36 32h168"/><circle cx="48" cy="24" r="2"/><circle cx="56" cy="24" r="2"/><circle cx="64" cy="24" r="2"/><path class="a" d="m50 46 8 6-8 6"/><path class="a" d="M66 58h56"/><path d="M50 72h90M50 84h120M50 96h70"/><rect class="a s" x="150" y="44" width="40" height="14" rx="7"/>`,
+  sensors: `<path d="M34 18v80h176"/><path d="M34 78h176M34 58h176M34 38h176" stroke-dasharray="2 6" opacity=".5"/><path class="a" d="M38 72l18-6 14 8 14-30 10 36 16-14 18 4 18-20 18 10 18-6 18 2"/><circle class="af" cx="196" cy="24" r="6"/><circle class="a" cx="196" cy="24" r="10"/>`,
+  config: `<path d="M30 34h110M30 60h110M30 86h110"/><circle class="a s" cx="62" cy="34" r="7"/><circle class="a s" cx="112" cy="60" r="7"/><circle class="a s" cx="84" cy="86" r="7"/><path d="M160 86a30 30 0 0 1 60 0"/><path class="a" d="M190 86l14-20"/><circle class="af" cx="190" cy="86" r="4"/><path d="M166 98h48"/>`,
+  hotspot: `<path class="a" d="M30 54a40 40 0 0 1 56 0M40 66a26 26 0 0 1 36 0M50 78a12 12 0 0 1 16 0"/><circle class="af" cx="58" cy="90" r="4"/><rect x="112" y="22" width="102" height="80" rx="6"/><path d="M112 42h102M112 62h102M112 82h102M146 22v80"/><rect class="a s" x="116" y="46" width="94" height="12" rx="3"/>`,
+  firmware: `<rect class="a s" x="96" y="26" width="48" height="48" rx="6"/><rect class="a" x="110" y="40" width="20" height="20" rx="2"/><path d="M106 26v-8M120 26v-8M134 26v-8M106 82v-8M120 82v-8M134 82v-8"/><path d="m30 36 14 14-7 7V29l7 7-14 14"/><path d="M58 50h26m-6-6 6 6-6 6"/><path d="M198 28v10M210 28v10"/><rect x="192" y="38" width="24" height="18" rx="3"/><path d="M204 56v16"/><path d="M182 50h-26m6-6-6 6 6 6"/><rect x="40" y="96" width="160" height="8" rx="4"/><rect class="af" x="40" y="96" width="104" height="8" rx="4"/>`,
+  serial: `<rect x="20" y="40" width="54" height="40" rx="4"/><rect class="a" x="34" y="52" width="16" height="16" rx="2"/><path d="M74 60h22"/><path class="a" d="M96 60c20 0 20-30 40-30h10"/><rect x="146" y="16" width="76" height="88" rx="6"/><path class="a" d="m156 34 6 4-6 4"/><path d="M168 42h40M156 56h50M156 68h40M156 80h54M156 92h30"/>`,
+  sim: `<path d="M20 104C64 104 74 66 118 66s62-18 86-22"/><path class="a" d="M20 104C64 104 74 66 118 66s62-18 86-22" stroke-dasharray="1 9"/><path class="a s" d="M196 22a12 12 0 0 1 24 0c0 10-12 22-12 22s-12-12-12-22z"/><circle class="a" cx="208" cy="22" r="4"/><g transform="translate(104 34)"><rect class="s" x="0" y="0" width="30" height="20" rx="2"/><path d="M30 6h9l7 8v6H30zM0 20h46"/><circle class="b" cx="9" cy="25" r="4"/><circle class="b" cx="37" cy="25" r="4"/></g><path d="M30 44h40a10 10 0 0 0 0-20 14 14 0 0 0-27-4 10 10 0 0 0-13 24z"/><path class="a" d="M50 38V26m-5 5 5-5 5 5"/>`
+};
+const DW_STEPS = [
+  ["intro", "Welcome to Developer tools", ["These tools talk to a berry directly over Bluetooth and USB.", "Pick a tool from the menu on the left.", "They keep working when the laptop is offline."]],
+  ["devices", "Devices: connect a berry", ["Switch the berry on, keep it within 2 metres and click Scan & connect.", "Then refresh its info, blink it to find it, sync its clock, reboot it or clear its log."]],
+  ["console", "BLE console", ["Send raw JSON commands to the berry and see every reply and notification with a timestamp.", "Use the quick buttons for common commands and the filters to hide what you don't need."]],
+  ["sensors", "Live sensors", ["Click Start to watch knocks, temperature, squeeze and battery as live charts.", "Click Record to capture the readings, then save them as a CSV file."]],
+  ["config", "Config editor and calibration", ["Read the berry's settings, change thresholds and intervals, and push them over Bluetooth.", "To calibrate the squeeze sensor, click Set zero with nothing on the lid, then Set full while pressing hard."]],
+  ["hotspot", "Hotspot and Log", ["Save up to three hotspots and run the Wi-Fi test before a trip.", "In Log, dump the berry's rows, check them, export a CSV or upload them to the cloud."]],
+  ["firmware", "Firmware: Bluetooth or USB", ["Over Bluetooth, pick a cloud release or a local .bin file and click Start update.", "Over USB, plug in a data cable and click Connect & flash to set up a new or broken board."]],
+  ["serial", "Serial monitor", ["See the board's USB serial output, reset the board and save what it printed.", "Close the Serial monitor before flashing, because only one program can use the port."]],
+  ["sim", "Simulator, API tester and account", ["The Simulator makes a realistic test trip without hardware, to export or send to the cloud.", "The API tester checks the server, and Cloud account signs you in for uploads."]]
+];
+function devWalkthrough(start = 0) {
+  document.querySelectorAll(".modal-bg.dwt").forEach(x => x.remove());
+  let i = start;
+  const bg = document.createElement("div"); bg.className = "modal-bg dwt";
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Developer tools walkthrough" style="max-width:480px"></div>`;
+  const m = bg.firstChild;
+  const close = () => { dwMark(); bg.remove(); document.removeEventListener("keydown", onKey, true); };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === "ArrowRight" && i < DW_STEPS.length - 1) { i++; draw(); }
+    else if (e.key === "ArrowLeft" && i > 0) { i--; draw(); }
+  };
+  const draw = () => {
+    const [art, title, lines] = DW_STEPS[i], last = i === DW_STEPS.length - 1;
+    m.innerHTML = `<div class="center"><div class="wt-pic">${dwSvg(DW_ART[art])}</div>
+      <div class="tiny muted wt-n">${i + 1} / ${DW_STEPS.length}</div><h2 style="margin-top:6px">${esc(title)}</h2>
+      <p class="muted wt-txt">${lines.map(s => `<span>${esc(s)}</span>`).join(" ")}</p>
+      ${last ? `<p class="tiny muted"><span>Open this again any time with Walkthrough at the bottom of the menu.</span></p>` : ""}
+      <div class="row wt-bars">${DW_STEPS.map((_, k) => `<span style="width:${k === i ? 20 : 6}px;background:${k <= i ? "var(--acc)" : "var(--line)"}"></span>`).join("")}</div>
+      <div class="row" style="justify-content:space-between"><button class="btn ghost sm" id="dwSkip" type="button">${last ? "Close" : "Skip"}</button>
+      <div class="row">${i > 0 ? `<button class="btn ghost" id="dwPrev" type="button">Back</button>` : ""}<button class="btn" id="dwNext" type="button">${last ? "Done" : "Next"}</button></div></div></div>`;
+    $("#dwSkip", m).onclick = close;
+    $("#dwNext", m).onclick = () => { if (last) close(); else { i++; draw(); } };
+    const pv = $("#dwPrev", m); if (pv) pv.onclick = () => { i--; draw(); };
+    $("#dwNext", m).focus();
+  };
+  bg.addEventListener("click", e => { if (e.target === bg) close(); });
+  document.addEventListener("keydown", onKey, true);
+  document.body.appendChild(bg); draw();
+}
+/* Shown once, the first time Developer tools opens — after the app's own welcome walkthrough has closed. */
+let dwWait = null;
+function devWalkFirst() {
+  if (dwWait || dwSeen()) return;
+  const t0 = Date.now();
+  const tryOpen = () => {
+    dwWait = null;
+    if (dwSeen() || currentSection !== "tools") return;
+    if (document.querySelector(".modal-bg") || (!store.get("walkthroughDone") && Date.now() - t0 < 1500)) { dwWait = setTimeout(tryOpen, 600); return; }
+    devWalkthrough(0);
+  };
+  dwWait = setTimeout(tryOpen, 450);
+}
+(() => { const b = $("#dwBtn"); if (b) b.onclick = e => { e.preventDefault(); devWalkthrough(0); }; })();
 
 /* ---------- start ---------- */
 (function start() {
