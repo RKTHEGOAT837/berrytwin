@@ -140,3 +140,9 @@ Admin → Kit codes → Generate. Each code (`BT-XXXX-XXXX-XXXX`) is shown **onc
 - Everything above runs and passed tests locally (33 API checks, UI screenshots, firmware compiles to 1.43 MB).
 - **Not yet tested on real hardware:** BLE pairing/OTA with a physical berry, the hotspot upload over TLS, and the battery estimate. Do a bench test before a field trip.
 - Warning limits (3 g / 6 g, 0–10 °C, squeeze 40/70 %) are starting guesses until calibrated.
+
+## Trip simulator (test tool)
+`https://berrytwin.netlify.app/driver/sim/` plays a whole delivery on the live servers: it acts as the driver's phone (GPS)
+and as 1–4 virtual berries (knocks, squeeze, temperature, hotspot syncs and a hotspot drop-out). Pair the virtual berries in
+the owner app with their Wi-Fi codes, start a trip with them, enter the driver code on the page and press Play.
+`test/sim.mjs` checks the page end to end against the local test server.
