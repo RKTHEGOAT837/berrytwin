@@ -1,17 +1,17 @@
 {
   "desktop": {
-    "version": "2.1.1",
+    "version": "2.3.0",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-Setup-2.1.1.exe",
-    "sha256": "e8c1f18f92a2ad426b39b7f4b61ba4d667edbed0537e07ec85b33f3edc2448f0",
-    "notes": "Dark mode, and no menu bar on Windows."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.0/BerryTwin-Setup-2.3.0.exe",
+    "sha256": "11475f58531f1182a86a5150863fc545da17fdccc1a33f625e383f360e2f62d7",
+    "notes": "13 Indian languages, Developer tools walkthrough."
   },
   "mac": {
-    "version": "2.1.1",
+    "version": "2.3.0",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-2.1.1-mac.dmg",
-    "sha256": "95dd4fcafe37836a60d4a5e88a4f8b603805f141c28165e661d7582e96634682",
-    "notes": "Dark mode."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.0/BerryTwin-2.3.0-mac.dmg",
+    "sha256": "2da294725395497a496bc266963d83ebd2a8182b27de3e1614ff95fb5ff63d03",
+    "notes": "13 Indian languages, Developer tools walkthrough."
   },
   "android": {
     "version": "2.3.0",
