@@ -1,6 +1,30 @@
 {
-  "desktop": { "version": "2.1.1", "min": "2.0.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-Setup-2.1.1.exe", "sha256": "e8c1f18f92a2ad426b39b7f4b61ba4d667edbed0537e07ec85b33f3edc2448f0", "notes": "Dark mode, and no menu bar on Windows." },
-  "mac": { "version": "2.1.1", "min": "2.0.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-2.1.1-mac.dmg", "sha256": "95dd4fcafe37836a60d4a5e88a4f8b603805f141c28165e661d7582e96634682", "notes": "Dark mode." },
-  "android": { "version": "2.1.1", "min": "2.0.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-2.1.1.apk", "sha256": "30752e1e28039908781d1b2be4d92f374f671e0335fdf8aee58fa38116472706", "notes": "Dark mode that follows your phone." },
-  "driver_android": { "version": "2.1.1", "min": "2.1.0", "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-Driver-2.1.1.apk", "sha256": "4fb38a93cc4ce4de287f5ce90bcd66701a811ad4c390be8d10d3d0c838743ca5", "notes": "Dark mode that follows your phone." }
+  "desktop": {
+    "version": "2.1.1",
+    "min": "2.0.0",
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-Setup-2.1.1.exe",
+    "sha256": "e8c1f18f92a2ad426b39b7f4b61ba4d667edbed0537e07ec85b33f3edc2448f0",
+    "notes": "Dark mode, and no menu bar on Windows."
+  },
+  "mac": {
+    "version": "2.1.1",
+    "min": "2.0.0",
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-2.1.1-mac.dmg",
+    "sha256": "95dd4fcafe37836a60d4a5e88a4f8b603805f141c28165e661d7582e96634682",
+    "notes": "Dark mode."
+  },
+  "android": {
+    "version": "2.1.1",
+    "min": "2.0.0",
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.1.1/BerryTwin-2.1.1.apk",
+    "sha256": "30752e1e28039908781d1b2be4d92f374f671e0335fdf8aee58fa38116472706",
+    "notes": "Dark mode that follows your phone."
+  },
+  "driver_android": {
+    "version": "2.2.0",
+    "min": "2.1.0",
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.2.0/BerryTwin-Driver-2.2.0.apk",
+    "sha256": "eb5a26f77f58961d170e391e1d81d8a846abca19965aa2e2b7b632af6ccdf3de",
+    "notes": "Messages from the owner, read aloud in your language, with one-tap replies."
+  }
 }
