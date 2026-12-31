@@ -48,14 +48,14 @@ const em = await call(`/trips/${trip.id}/email`, { to: "buyer@test.in" }, s); ok
 const sh = await call(`/trips/${trip.id}/share`, {}, s); const pub = await call(`/share/${sh.share}`); ok(pub.shared && pub.trip.owner === undefined, "public share works");
 const al = await call("/alerts", null, s); ok(al.unread > 0, "alerts: " + al.unread);
 // firmware
-const fw = await call("/firmware/latest?v=1.0.0"); ok(fw.firmware?.version === "2.1.0" && fw.update, "firmware latest (static) " + fw.firmware?.sha256?.slice(0, 12));
-const fr = await call("/firmware/file/2.1.0"); ok(fr.loc && fr.loc.includes("/firmware/berrytwin-2.1.0.bin"), "firmware file redirect");
+const fw = await call("/firmware/latest?v=1.0.0"); ok(fw.firmware?.version === "2.2.0" && fw.update, "firmware latest (static) " + fw.firmware?.sha256?.slice(0, 12));
+const fr = await call("/firmware/file/2.2.0"); ok(fr.loc && fr.loc.includes("/firmware/berrytwin-2.2.0.bin"), "firmware file redirect");
 // admin firmware upload
-const bin = fs.readFileSync("site/firmware/berrytwin-2.1.0.bin");
-const up = await (await fetch(B + "/admin/firmware/upload?version=2.1.1&channel=beta&notes=test", { method: "POST", headers: { authorization: "Bearer " + adm, "content-type": "application/octet-stream" }, body: bin })).json();
-ok(up.version === "2.1.1", "admin firmware upload 2.1.1 beta");
-ok((await call("/firmware/latest?channel=beta")).firmware.version === "2.1.1" && (await call("/firmware/latest")).firmware.version === "2.1.0", "channels respected");
-const got = await fetch(B + "/firmware/file/2.1.1"); ok(got.ok && (await got.arrayBuffer()).byteLength === bin.length, "uploaded firmware downloadable");
+const bin = fs.readFileSync("site/firmware/berrytwin-2.2.0.bin");
+const up = await (await fetch(B + "/admin/firmware/upload?version=2.2.1&channel=beta&notes=test", { method: "POST", headers: { authorization: "Bearer " + adm, "content-type": "application/octet-stream" }, body: bin })).json();
+ok(up.version === "2.2.1", "admin firmware upload 2.1.1 beta");
+ok((await call("/firmware/latest?channel=beta")).firmware.version === "2.2.1" && (await call("/firmware/latest")).firmware.version === "2.2.0", "channels respected");
+const got = await fetch(B + "/firmware/file/2.2.1"); ok(got.ok && (await got.arrayBuffer()).byteLength === bin.length, "uploaded firmware downloadable");
 // releases + notice
 await call("/admin/releases", { desktop: { version: "2.0.1", min: "2.0.0", url: "https://x/y.exe", sha256: "ab" }, notice: { text: "Maintenance Sunday", level: "warn" } }, adm);
 const al2 = await call("/app/latest?platform=desktop&v=1.9.0"); ok(al2.required && al2.notice.text, "app update required for old desktop");
@@ -111,3 +111,17 @@ await call("/admin/auth/request", { email: "helper@test.in" }); ok(mail().at(-1)
 await call("/auth/request", { email: "newfarmer@test.in" });
 const nf = (await call("/auth/verify", { email: "newfarmer@test.in", code: code() })).session;
 ok((await call("/kit/activate", { code: iv.kit_code }, nf)).slots === 3, "invited user activates the emailed kit (3 slots)");
+// ---------- Wi-Fi pairing code (iPhone) + firmware over Wi-Fi ----------
+ok((await call("/devices/claim", { id: "ddeeff001122", token: "w".repeat(40), code: "482913", fw: "2.1.0", hw: "bt-c3" })).ok, "berry registers a Wi-Fi pairing code");
+ok((await call("/devices/pair-code", { code: "000000" }, nf)).error, "wrong pairing code refused");
+const pcd = await call("/devices/pair-code", { code: "482913", name: "Door side" }, nf);
+ok(pcd.device?.id === "ddeeff001122" && pcd.device.name === "Door side", "paired with the 6-digit code");
+ok((await call("/devices/pair-code", { code: "482913" }, nf)).error, "pairing code is single-use");
+const okIngest = await call("/ingest", { fw: "2.1.0", rows: [[Math.floor(Date.now() / 1000), 0.2, 6, 5, null, 0]] }, "w".repeat(40), { "x-device-id": "ddeeff001122" });
+ok(okIngest.accepted === 1 && !okIngest.ota, "code-paired berry uploads with its own token");
+const ow = await call("/devices/ddeeff001122/ota-wifi", {}, nf); ok(ow.device?.fw_pending?.version === "2.2.0", "Wi-Fi update requested: " + ow.note);
+const ing2 = await call("/ingest", { fw: "2.1.0", rows: [] }, "w".repeat(40), { "x-device-id": "ddeeff001122" });
+ok(ing2.ota && ing2.ota.version === "2.2.0" && ing2.ota.sha256.length === 64 && ing2.ota.url.endsWith(".bin"), "berry is told to fetch " + ing2.ota?.url);
+const ing3 = await call("/ingest", { fw: "2.2.0", rows: [] }, "w".repeat(40), { "x-device-id": "ddeeff001122" });
+ok(!ing3.ota && (await call("/devices/ddeeff001122", null, nf)).device.fw_pending === null, "pending update cleared once the berry runs 2.2.0");
+ok((await call("/devices/ddeeff001122/ota-wifi", {}, nf)).error, "no update offered when already current");

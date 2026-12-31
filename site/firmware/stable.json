@@ -2,28 +2,28 @@
  "note": "Firmware shipped with the website. Builds uploaded in the admin portal take priority when newer.",
  "releases": [
   {
-   "version": "2.1.0",
+   "version": "2.2.0",
    "model": "bt-c3",
    "channel": "stable",
-   "size": 1428272,
-   "sha256": "3a8a3adce1cf8247329465d6bd45bb94eeecf87976fa5f21441cac68761ade2a",
-   "file": "/firmware/berrytwin-2.1.0.bin",
-   "published": 1798663289790,
-   "notes": "Syncs every 8 minutes; records when the driver's hotspot is lost and when it comes back; Bluetooth messages sized to always fit one packet."
+   "size": 1470960,
+   "sha256": "c568a1ba969ebb1a2c1af90dae0423fdd985576ea85d3fb30a786e0e0004f367",
+   "file": "/firmware/berrytwin-2.2.0.bin",
+   "published": 1798708529129,
+   "notes": "Final lid design: pressure sensor calibrated for the new wiring. Wi-Fi setup mode and pairing code (works with iPhone). Firmware updates over Wi-Fi."
   }
  ],
  "usb_flash": {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "chip": "ESP32-C3",
   "parts": [
    {
     "offset": 0,
-    "file": "/firmware/bootloader-2.1.0.bin",
+    "file": "/firmware/bootloader-2.2.0.bin",
     "sha256": "940895d431d0fd42ab994ef374d8dc9176157be58a77470dd474c722f864b8a6"
    },
    {
     "offset": 32768,
-    "file": "/firmware/partitions-2.1.0.bin",
+    "file": "/firmware/partitions-2.2.0.bin",
     "sha256": "0a8b5720e7b77ff11f1462458c3a509dee79224e5279898f26d6a2e3ae0517b7"
    },
    {
@@ -33,8 +33,8 @@
    },
    {
     "offset": 65536,
-    "file": "/firmware/berrytwin-2.1.0.bin",
-    "sha256": "3a8a3adce1cf8247329465d6bd45bb94eeecf87976fa5f21441cac68761ade2a"
+    "file": "/firmware/berrytwin-2.2.0.bin",
+    "sha256": "c568a1ba969ebb1a2c1af90dae0423fdd985576ea85d3fb30a786e0e0004f367"
    }
   ]
  }

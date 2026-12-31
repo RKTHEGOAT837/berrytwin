@@ -342,24 +342,45 @@ function viewGate() {
 }
 function pairFlow() {
   if (DEMO) return simOnly();
+  const ble = bleSupported().ok;
   modal(`<h2>Pair a berry</h2>
+    <div class="tabs" id="pt"><button data-m="bt" class="${ble ? "on" : ""}" ${ble ? "" : "disabled"}>Bluetooth</button><button data-m="wifi" class="${ble ? "" : "on"}">Wi-Fi code${ble ? "" : " (iPhone)"}</button></div>
+    <div id="mbt" class="${ble ? "" : "hide"}">
     <ol class="small muted" style="padding-left:18px"><li>Switch the berry on (slide switch).</li><li>Hold its <b>BOOT</b> button for 2 seconds — the light blinks 3 times. Pairing stays open for 2 minutes.</li><li>Press <b>Find berry</b> and pick “BerryTwin-XXXX”.</li></ol>
     <div id="pst" class="small" style="margin:12px 0"></div>
     <div id="pform" class="hide"><div class="field"><label>Name</label><input id="pname" placeholder="e.g. Top crate"></div>
       <div class="field"><label>Phone hotspot name (Wi-Fi)</label><input id="pssid" placeholder="Driver's phone hotspot name"></div>
       <div class="field"><label>Hotspot password</label><input id="ppass" type="password" autocomplete="off"></div>
       <p class="tiny muted">The hotspot details go straight to the berry over Bluetooth. They are not stored on our servers.</p></div>
-    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" id="pc">Cancel</button><button class="btn" id="pgo">Find berry</button></div>`,
+    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="pgo">Find berry</button></div></div>
+    <div id="mwifi" class="${ble ? "hide" : ""}">
+    <ol class="small muted" style="padding-left:18px;line-height:1.7"><li>Switch the berry on and hold <b>BOOT</b> for 2 seconds (3 blinks).</li>
+      <li>On this phone open <b>Settings → Wi-Fi</b> and join <b>BerryTwin-XXXX</b> (password <b>berrytwin</b>). A setup page opens — if not, open <b>192.168.4.1</b>.</li>
+      <li>Enter the <b>driver's hotspot</b> name and password there and tap <b>Save and connect</b>. Turn the hotspot on.</li>
+      <li>When the page says <b>Connected</b>, come back here and type the 6-digit code it shows.</li></ol>
+    <div class="grid g2" style="gap:10px"><div class="field"><label>Pairing code</label><input id="wcode" inputmode="numeric" maxlength="6" placeholder="123456" style="letter-spacing:4px;font-weight:600"></div>
+      <div class="field"><label>Name</label><input id="wname" placeholder="e.g. Top crate"></div></div>
+    <div id="wst" class="small" style="margin-bottom:8px"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="wgo">Pair</button></div></div>`,
   (m, close) => {
     let b = null, info = null, pinfo = null;
-    $("#pc", m).onclick = () => { close(); };
+    m.querySelectorAll("[data-close]").forEach(x => x.onclick = close);
+    $("#pt", m).onclick = e => { const k = e.target.dataset.m; if (!k || e.target.disabled) return;
+      m.querySelectorAll("#pt button").forEach(x => x.classList.toggle("on", x.dataset.m === k));
+      $("#mbt", m).classList.toggle("hide", k !== "bt"); $("#mwifi", m).classList.toggle("hide", k !== "wifi"); };
+    $("#wgo", m).onclick = async e => {
+      const btn = e.target; busy(btn, true, "Pairing…"); $("#wst", m).textContent = "";
+      try { const r = await api("/devices/pair-code", { body: { code: $("#wcode", m).value, name: $("#wname", m).value } });
+        toast("Berry paired"); close(); location.hash = "#/berry/" + r.device.id; }
+      catch (err) { $("#wst", m).innerHTML = `<span class="bad-t">${icon("alert-triangle", 15)} ${esc(err.message)}</span>`; busy(btn, false); }
+    };
     $("#pgo", m).onclick = async e => {
       const btn = e.target, st = $("#pst", m);
       try {
         if (!b) {
           busy(btn, true, "Searching…"); st.textContent = "";
           b = await connectBerry(); info = b.info;
-          st.innerHTML = `${icon("check-circle", 15, "ok-t")} Connected to <b>${esc(b.name || info.id)}</b> · firmware ${esc(info.fw)} · battery ${info.bat ?? "?"}%`;
+          st.innerHTML = `${icon("check-circle", 15, "ok-t")} Connected to <b>${esc(b.name || info.id)}</b> · firmware ${esc(info.fw)} ${info.bat != null ? ` · battery ${info.bat}%` : ""}`;
           pinfo = await b.pairInfo();
           $("#pform", m).classList.remove("hide"); $("#pname", m).value = "Berry " + info.id.slice(-4).toUpperCase();
           busy(btn, false); btn.textContent = "Pair";
@@ -384,12 +405,12 @@ async function viewBerry(id) {
   const needsFw = latest && d.fw && cmpV(d.fw, latest.version) < 0;
   $(".topbar h1").innerHTML = `${esc(d.name)} <span class="pill ${d.online ? "ok" : ""}">${d.online ? "Online" : "Last seen " + fmtAgo(d.last_seen)}</span> ${linkPill(d.link)}`;
   $("#view").innerHTML = `
-    ${needsFw ? `<div class="notice info row" style="margin-bottom:16px">${icon("download", 15)}<span class="grow">Firmware ${esc(latest.version)} is available (this berry has ${esc(d.fw)}). ${esc(latest.notes || "")}</span><button class="btn sm" data-t="fw">Update over Bluetooth</button></div>` : ""}
+    ${needsFw ? `<div class="notice info row" style="margin-bottom:16px">${icon("download", 15)}<span class="grow">Firmware ${esc(latest.version)} is available (this berry has ${esc(d.fw)}). ${esc(latest.notes || "")}</span>${d.fw_pending ? `<span class="pill info">Installing ${esc(d.fw_pending.version)} at next sync</span>` : `<button class="btn sm" data-t="fwwifi">Update over Wi-Fi</button>`}${bleSupported().ok ? `<button class="btn ghost sm" data-t="fw">Over Bluetooth</button>` : ""}</div>` : ""}
     <div class="grid g4" style="margin-bottom:16px">
       <div class="card"><div class="stat-l">${icon("zap", 15)}Last knock</div><div class="kpi">${d.last ? d.last[1] : "–"}<small> g</small></div></div>
       <div class="card"><div class="stat-l">${icon("thermometer", 15)}Temperature</div><div class="kpi">${d.last && d.last[2] != null ? d.last[2] : "–"}<small> °C</small></div></div>
       <div class="card"><div class="stat-l">${icon("compress", 15)}Squeeze</div><div class="kpi">${d.last && d.last[3] != null ? d.last[3] : "–"}<small> %</small></div></div>
-      <div class="card"><div class="stat-l">${icon("battery", 15)}Battery</div><div class="kpi">${d.battery ?? "–"}<small>${d.battery != null ? " %" : ""}</small></div></div>
+      <div class="card"><div class="stat-l">${icon("battery", 15)}Battery</div>${d.battery != null ? `<div class="kpi">${d.battery}<small> %</small></div>` : `<div class="kpi" style="font-size:16px;padding-top:8px">Not measured</div><div class="tiny muted">Charge before every trip</div>`}</div>
     </div>
     <div class="tabs" id="tabs"><button data-tab="charts" class="on">Readings</button><button data-tab="settings">Settings</button><button data-tab="bt">Bluetooth tools</button><button data-tab="about">About</button></div>
     <div id="tab"></div>`;
@@ -398,7 +419,7 @@ async function viewBerry(id) {
       $("#tab").innerHTML = `<div class="row" style="margin-bottom:12px"><select id="rng" style="width:auto"><option value="21600">Last 6 hours</option><option value="86400" selected>Last 24 hours</option><option value="259200">Last 3 days</option><option value="604800">Last 7 days</option></select>
         <span class="grow"></span><button class="btn ghost sm" id="csv">${icon("download", 14)}Export CSV</button></div>
         <div class="grid g2"><div class="card"><h3>Knocks (g)</h3><canvas class="chart" id="cg"></canvas></div><div class="card"><h3>Temperature (°C)</h3><canvas class="chart" id="ct"></canvas></div>
-        <div class="card"><h3>Squeeze (%)</h3><canvas class="chart" id="cs"></canvas></div><div class="card"><h3>Battery (%)</h3><canvas class="chart" id="cb"></canvas></div></div>`;
+        <div class="card"><h3>Squeeze (%)</h3><canvas class="chart" id="cs"></canvas></div><div class="card"><h3>Pressure sensor</h3><p class="small muted" style="margin:0">Squeeze is measured by a thin pressure sensor under the soft button in the lid. Calibrate it with the lid closed and unloaded ("empty"), then with your reference press ("full") in Bluetooth tools or the Windows/Mac developer tools.</p><canvas class="chart hide" id="cb"></canvas></div></div>`;
       let rows = [];
       const load = async () => {
         const to = Math.floor(Date.now() / 1000), from = to - +$("#rng").value;
@@ -439,7 +460,13 @@ async function viewBerry(id) {
     bt: () => {
       if (DEMO) { $("#tab").innerHTML = `<div class="card empty"><div class="big">${icon("bluetooth")}</div><b>Bluetooth tools are in the app</b><p class="small">Firmware updates, hotspot setup and log downloads talk to a real berry, so they only work in the BerryTwin app.</p><a class="btn" href="/download/">${icon("download", 15)}Download the app</a></div>`; return; }
       const sup = bleSupported();
-      $("#tab").innerHTML = `${!sup.ok ? `<div class="notice warn">${esc(sup.why)}</div>` : ""}
+      $("#tab").innerHTML = `
+        <div class="card" style="margin-bottom:16px"><h3 class="row" style="gap:8px">${icon("wifi", 16)}Update over Wi-Fi <span class="pill">works on every phone</span></h3>
+          <p class="muted small">The berry downloads the new firmware itself the next time it syncs through the hotspot (within 8 minutes), checks its SHA-256 and only then installs it. This berry: <b>${esc(d.fw || "?")}</b> · latest: <b>${esc(latest?.version || "none")}</b>.</p>
+          <div class="row">${d.fw_pending ? `<span class="pill info">Waiting: ${esc(d.fw_pending.version)} installs at the next sync</span><button class="btn ghost sm" id="fwcancel">Cancel</button>` : `<button class="btn" data-t="fwwifi" ${!latest || (d.fw && cmpV(d.fw, latest.version) >= 0) ? "disabled" : ""}>Update over Wi-Fi</button>`}</div></div>
+        <div class="card" style="margin-bottom:16px"><h3 class="row" style="gap:8px">${icon("key", 16)}Change hotspot without Bluetooth</h3>
+          <p class="muted small">Hold the berry's <b>BOOT</b> button for 2 seconds, join the Wi-Fi network <b>BerryTwin-${esc(d.id.slice(-4).toUpperCase())}</b> (password <b>berrytwin</b>) and enter the new hotspot on the page that opens (or 192.168.4.1).</p></div>
+        ${!sup.ok ? `<div class="notice warn" style="margin-bottom:16px">${esc(sup.why)}</div>` : ""}
         <div class="grid g2">
         <div class="card"><h3 class="row" style="gap:8px">${icon("download", 16)}Firmware update</h3><p class="muted small">This berry: <b>${esc(d.fw || "?")}</b>. Latest: <b>${esc(latest?.version || "none")}</b>. The app downloads the firmware, checks its SHA-256, and sends it over Bluetooth (about 2–4 minutes). Keep the phone next to the berry.</p>
           <div class="bar hide" id="fwbar"><i style="width:0"></i></div><div id="fwst" class="small" style="margin:8px 0"></div><button class="btn" data-t="fw" ${!latest ? "disabled" : ""}>Update firmware</button></div>
@@ -472,7 +499,13 @@ async function viewBerry(id) {
   };
   const go = t => { $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t)); tabs[t](); };
   $("#tabs").onclick = e => { if (e.target.dataset.tab) go(e.target.dataset.tab); };
-  $("#view").addEventListener("click", e => { const b = e.target.closest("[data-t=fw]"); if (b) firmwareUpdate(d, latest, b); });
+  $("#view").addEventListener("click", async e => {
+    const b = e.target.closest("[data-t=fw]"); if (b) firmwareUpdate(d, latest, b);
+    const w = e.target.closest("[data-t=fwwifi]");
+    if (w) { if (DEMO) return simOnly(); busy(w, true, "Requesting…");
+      try { const r = await api(`/devices/${id}/ota-wifi`, { body: {} }); toast(r.note, 6000); viewBerry(id); } catch (er) { toast(er.message); busy(w, false); } }
+    if (e.target.closest("#fwcancel")) { await api(`/devices/${id}/ota-wifi`, { body: { cancel: true } }); toast("Cancelled"); viewBerry(id); }
+  });
   go("charts");
 }
 const cmpV = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
@@ -757,7 +790,7 @@ function viewHelp() {
       <p class="tiny muted">Video not playing? <a href="${API}${VIDEO}" target="_blank">Open it directly</a>.</p>
       <div class="row"><button class="btn ghost" id="walk">Show the walkthrough again</button><a class="btn ghost" href="/support/" target="_blank">Contact support</a></div></div>
     <div class="card"><h3 class="row" style="gap:8px">${icon("list", 16)}Quick guide</h3><ol class="small" style="padding-left:18px;line-height:1.7">
-      <li><b>Charge</b> the berry with USB-C until full.</li><li><b>Switch on</b> — the light blinks twice (5 blinks = sensor problem, contact support).</li>
+      <li><b>Charge</b>: switch the berry <b>off</b>, plug in USB-C and charge until full.</li><li><b>Switch on</b> — the light blinks twice (5 blinks = sensor problem, contact support).</li>
       <li><b>Activate</b> the kit: Account → kit code from the box.</li><li><b>Pair</b>: hold BOOT 2 s (3 blinks) → Berries → Pair a berry → enter the <b>driver's hotspot</b> name and password (2.4 GHz / "maximise compatibility").</li>
       <li><b>Pack</b> the berry in a punnet among real fruit — top crate, bottom crate or door side.</li><li><b>Trip</b>: New trip → send the 6-letter driver code on WhatsApp.</li>
       <li><b>Driver</b>: installs <b>BerryTwin Driver</b>, enters the code, keeps the hotspot on. Nothing else to do.</li>

@@ -15,8 +15,10 @@
     Pins (SuperMini)
       MPU6050  SDA GPIO6, SCL GPIO7 (I2C 0x68, ±16 g)
       DS18B20  data GPIO4 (4.7 kΩ pull-up to 3V3)
-      FSR-402  GPIO3 (ADC) — FSR from 3V3 to GPIO3, 10 kΩ from GPIO3 to GND
-      Battery  GPIO1 (ADC) via 100 kΩ / 100 kΩ divider from the LiPo +
+      Pressure GPIO3 (ADC1, 11/12 dB) — 10 kΩ to 3V3, 10 kΩ to GND, force sensor + 100 nF
+               from GPIO3 to GND (final lid design): a press LOWERS the voltage.
+      Battery  not measured in the final design (no divider). Set BAT_SENSE 1 and add a
+               100 kΩ / 100 kΩ divider from the cell to GPIO1 to report battery %.
       LED      GPIO8 (on-board, active low)
       BOOT     GPIO9 — hold 2 s: pairing mode for 120 s (and Wi-Fi upload now)
 
@@ -33,6 +35,8 @@
 #include <Preferences.h>
 #include <LittleFS.h>
 #include <Update.h>
+#include <WebServer.h>
+#include <DNSServer.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <NimBLEDevice.h>
@@ -41,7 +45,7 @@
 #include "esp_mac.h"
 #include "roots.h"
 
-#define FW_VERSION  "2.1.0"
+#define FW_VERSION  "2.2.0"
 #define HW_MODEL    "bt-c3"
 #define API_HOST    "berrytwin.netlify.app"
 
@@ -50,6 +54,7 @@
 #define PIN_TEMP  4
 #define PIN_FSR   3
 #define PIN_BAT   1
+#define BAT_SENSE 0   // final hardware has no battery divider
 #define PIN_LED   8
 #define PIN_BOOT  9
 
@@ -68,7 +73,7 @@ struct Config {
   uint8_t squeeze_warn = 40, squeeze_bad = 70;
   bool led = true;
   uint32_t cfg_ver = 0;
-  uint16_t sq_zero = 80, sq_full = 3200;   // FSR calibration (raw ADC)
+  uint16_t sq_zero = 2150, sq_full = 400;  // pressure calibration (raw ADC): unloaded / firm press
 } cfg;
 
 Preferences prefs;
@@ -95,6 +100,7 @@ struct __attribute__((packed)) Rec {
 #define LOG_MAX  (150 * 1024)
 
 char devId[13];
+String sendClaim(); String wifiOta();
 String devToken;
 uint32_t bootCount = 0, seqNext = 0, sentSeq = 0;
 bool mpuOk = false, timeOk = false;
@@ -104,6 +110,16 @@ uint32_t lastLog = 0, lastUpload = 0, lastSample = 0, pairUntil = 0;
 bool firstRec = true, uploadNow = false;
 String fwLatest = "";
 bool linkLost = false, everSynced = false; uint32_t lastSyncEpoch = 0;
+/* Wi-Fi setup mode (no Bluetooth needed, e.g. iPhone): BOOT 2 s opens the berry's own
+   network "BerryTwin-XXXX" (password berrytwin) for 10 minutes with a setup page at
+   192.168.4.1. The page shows a 6-digit pairing code and takes the hotspot details;
+   the berry then registers the code with the cloud and the owner types it in the app. */
+WebServer web(80);
+DNSServer dns;
+bool setupOn = false; uint32_t setupUntil = 0;
+char claimCode[7] = "";
+bool claimPending = false; String claimResult = "";
+struct { bool on = false; String version, url, sha; uint32_t size = 0; } ota;   // firmware update over Wi-Fi
 
 /* ---------- BLE state ---------- */
 NimBLECharacteristic *chInfo, *chResp, *chOtaC;
@@ -128,16 +144,20 @@ void setClock(uint32_t epoch) {
 }
 
 uint8_t batteryPct() {
+  if (!BAT_SENSE) return 255;                      // unknown: shown as "–" in the apps
   uint32_t mv = 0; for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(PIN_BAT); mv /= 8;
   float v = mv * 2 / 1000.0f;                      // 1:1 divider
   if (v < 0.5f) return 255;                        // not wired
   float p = (v - 3.30f) / (4.20f - 3.30f) * 100;   // simple linear LiPo estimate
   return (uint8_t)constrain((int)p, 0, 100);
 }
+uint32_t fsrRaw() { uint32_t raw = 0; for (int i = 0; i < 8; i++) raw += analogRead(PIN_FSR); return raw / 8; }
 uint8_t squeezePct() {
-  uint32_t raw = 0; for (int i = 0; i < 8; i++) raw += analogRead(PIN_FSR); raw /= 8;
-  if (raw <= cfg.sq_zero) return 0;
-  return (uint8_t)constrain((int)((raw - cfg.sq_zero) * 100L / max(1, cfg.sq_full - cfg.sq_zero)), 0, 100);
+  // Works for either wiring direction: the calibration says which way a press moves the reading.
+  int raw = fsrRaw(), z = cfg.sq_zero, f = cfg.sq_full;
+  if (z == f) return 0;
+  long p = (long)(raw - z) * 100L / (f - z);
+  return (uint8_t)constrain((int)p, 0, 100);
 }
 int16_t tempC100() {
   ds.requestTemperatures();
@@ -172,7 +192,8 @@ void loadConfig() {
   cfg.temp_lo_c = prefs.getFloat("tl", 0); cfg.temp_hi_c = prefs.getFloat("th", 10);
   cfg.squeeze_warn = prefs.getUChar("qw", 40); cfg.squeeze_bad = prefs.getUChar("qb", 70);
   cfg.led = prefs.getBool("led", true); cfg.cfg_ver = prefs.getUInt("cv", 0);
-  cfg.sq_zero = prefs.getUShort("qz", 80); cfg.sq_full = prefs.getUShort("qf", 3200);
+  cfg.sq_zero = prefs.getUShort("qz", 2150); cfg.sq_full = prefs.getUShort("qf", 400);
+  if (cfg.sq_zero == 80 && cfg.sq_full == 3200) { cfg.sq_zero = 2150; cfg.sq_full = 400; }   // old-wiring defaults → final lid wiring
   sentSeq = prefs.getUInt("sent", 0);
   devToken = prefs.getString("tok", "");
   prefs.end();
@@ -259,7 +280,7 @@ template <typename F> uint32_t forUnsent(uint32_t fromSeq, uint32_t maxRows, F f
 
 /* ---------- Wi-Fi upload over the phone's hotspot ---------- */
 bool wifiConnect(uint32_t timeoutMs) {
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(setupOn ? WIFI_AP_STA : WIFI_STA);
   prefs.begin("wifi", true);
   for (int i = 0; i < 3; i++) {
     String s = prefs.getString(("s" + String(i)).c_str(), ""), p = prefs.getString(("p" + String(i)).c_str(), "");
@@ -268,10 +289,10 @@ bool wifiConnect(uint32_t timeoutMs) {
     uint32_t t0 = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) delay(100);
     if (WiFi.status() == WL_CONNECTED) { prefs.end(); return true; }
-    WiFi.disconnect(true);
+    WiFi.disconnect(false);
   }
   prefs.end();
-  WiFi.mode(WIFI_OFF);
+  if (!setupOn) WiFi.mode(WIFI_OFF);
   return false;
 }
 
@@ -282,14 +303,16 @@ void syncNtp() {
 
 String uploadOnce(bool& more) {
   more = false;
-  if (!devToken.length()) return "not paired";
+  if (!devToken.length() && !claimPending) return "not paired";
   if (!wifiCount()) return "no hotspot saved";
   if (!wifiConnect(12000)) { if (!linkLost) { linkLost = true; writeRec(F_NOLINK, 0); } return "hotspot not found"; }
   if (!timeOk) syncNtp();
+  if (claimPending) sendClaim();                  // register the pairing code first
+  if (!devToken.length()) { if (!setupOn) { WiFi.disconnect(true); WiFi.mode(WIFI_OFF); } return "claim: " + claimResult; }
   String result = "ok";
   for (int round = 0; round < 6; round++) {        // at most 6 batches per visit
     JsonDocument doc;
-    doc["fw"] = FW_VERSION; doc["hw"] = HW_MODEL; doc["bat"] = batteryPct(); doc["rssi"] = WiFi.RSSI();
+    doc["fw"] = FW_VERSION; doc["hw"] = HW_MODEL; { uint8_t b = batteryPct(); if (b == 255) doc["bat"] = nullptr; else doc["bat"] = b; } doc["rssi"] = WiFi.RSSI();
     JsonArray rows = doc["rows"].to<JsonArray>();
     uint32_t upto = forUnsent(sentSeq, 300, [&](const Rec& r, uint32_t t) {
       JsonArray a = rows.add<JsonArray>();
@@ -315,6 +338,10 @@ String uploadOnce(bool& more) {
       if (rd["time"].is<uint32_t>() && !timeOk) setClock(rd["time"]);
       if ((uint32_t)rd["cfg_ver"] != cfg.cfg_ver) { applyConfigJson(rd["config"]); cfg.cfg_ver = rd["cfg_ver"]; saveConfig(); }
       fwLatest = rd["fw_latest"] | "";
+      if (rd["ota"].is<JsonObject>() && String((const char*)(rd["ota"]["version"] | "")) != FW_VERSION) {
+        ota.on = true; ota.version = (const char*)rd["ota"]["version"]; ota.url = (const char*)rd["ota"]["url"];
+        ota.sha = (const char*)rd["ota"]["sha256"]; ota.size = rd["ota"]["size"] | 0; ota.sha.toLowerCase();
+      }
     }
     saveSent(upto);
     everSynced = true; lastSyncEpoch = nowEpoch();
@@ -322,18 +349,105 @@ String uploadOnce(bool& more) {
     if (rows.size() < 300) break;
     more = true;
   }
-  WiFi.disconnect(true); WiFi.mode(WIFI_OFF);
+  if (result == "ok" && ota.on) result += " · ota: " + wifiOta();
+  if (!setupOn) { WiFi.disconnect(true); WiFi.mode(WIFI_OFF); }
   return result;
+}
+
+
+/* ---------- Wi-Fi setup mode + pairing code ---------- */
+void ensureToken() {
+  if (devToken.length()) return;
+  uint8_t b[20]; esp_fill_random(b, sizeof b);
+  char hex[41]; for (int i = 0; i < 20; i++) sprintf(hex + i * 2, "%02x", b[i]); hex[40] = 0;
+  devToken = hex; prefs.begin("bt", false); prefs.putString("tok", devToken); prefs.end();
+}
+String sendClaim() {
+  // Tell the cloud "whoever types this code may own me". The code only lives 20 minutes.
+  ensureToken();
+  JsonDocument d; d["id"] = devId; d["token"] = devToken; d["code"] = claimCode; d["fw"] = FW_VERSION; d["hw"] = HW_MODEL;
+  String body; serializeJson(d, body);
+  NetworkClientSecure tls; tls.setCACert(ROOT_CAS);
+  HTTPClient http; http.setTimeout(15000);
+  http.begin(tls, String("https://") + API_HOST + "/api/devices/claim");
+  http.addHeader("content-type", "application/json");
+  int code = http.POST(body); http.end();
+  claimResult = code == 200 ? "ready" : "server " + String(code);
+  if (code == 200) claimPending = false;
+  return claimResult;
+}
+const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>BerryTwin setup</title>
+<style>body{font:16px -apple-system,Segoe UI,Roboto,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:20px}.c{max-width:420px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:20px}
+h1{font-size:20px;margin:0 0 4px}p{color:#64748b;font-size:14px}.code{font-size:38px;font-weight:700;letter-spacing:8px;text-align:center;color:#be123c;margin:10px 0}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}input{width:100%;box-sizing:border-box;height:48px;border:1px solid #e2e8f0;border-radius:8px;padding:0 12px;font-size:16px}
+button{width:100%;height:50px;margin-top:16px;border:0;border-radius:8px;background:#be123c;color:#fff;font-size:16px;font-weight:600}#s{font-size:14px;margin-top:12px}</style></head>
+<body><div class="c"><h1>BerryTwin setup</h1><p>Berry %ID% · firmware %FW%</p>
+<p>Your pairing code — type it in the BerryTwin app (Berries → Pair a berry → Pair with a code):</p><div class="code">%CODE%</div>
+<form method="post" action="/save"><label>Driver's phone hotspot name</label><input name="ssid" required autocapitalize="off" autocorrect="off" value="%SSID%">
+<label>Hotspot password</label><input name="pass" type="password"><button>Save and connect</button></form>
+<div id="s">%STATUS%</div><p>The hotspot must be 2.4 GHz (iPhone: turn on "Maximise Compatibility"). This page closes after 10 minutes.</p></div></body></html>)HTML";
+String setupPage() {
+  String p = FPSTR(SETUP_PAGE);
+  prefs.begin("wifi", true); String ss = prefs.getString("s0", ""); prefs.end();
+  ss.replace("\"", "&quot;"); ss.replace("<", "&lt;");
+  String st = claimResult == "ready" ? "Connected — now type the code in the app." : claimResult.length() ? "Status: " + claimResult : "";
+  p.replace("%ID%", devId); p.replace("%FW%", FW_VERSION); p.replace("%CODE%", claimCode); p.replace("%SSID%", ss); p.replace("%STATUS%", st);
+  return p;
+}
+void startSetup() {
+  uint32_t r = esp_random() % 900000 + 100000; snprintf(claimCode, sizeof claimCode, "%06u", (unsigned)r);
+  claimPending = true; claimResult = ""; setupOn = true; setupUntil = millis() + 600000;
+  String name = String("BerryTwin-") + String(devId).substring(8); name.toUpperCase();
+  WiFi.mode(WIFI_AP_STA); WiFi.softAP(name.c_str(), "berrytwin");
+  dns.start(53, "*", WiFi.softAPIP());
+  web.on("/", []() { web.send(200, "text/html", setupPage()); });
+  web.on("/save", HTTP_POST, []() {
+    prefs.begin("wifi", false); prefs.putString("s0", web.arg("ssid")); prefs.putString("p0", web.arg("pass")); prefs.end();
+    claimResult = "saved, connecting…"; web.sendHeader("Location", "/"); web.send(303); uploadNow = true; });
+  web.on("/status", []() { web.send(200, "application/json", String("{\"id\":\"") + devId + "\",\"code\":\"" + claimCode + "\",\"status\":\"" + claimResult + "\"}"); });
+  web.onNotFound([]() { web.sendHeader("Location", "http://192.168.4.1/"); web.send(302); });   // captive portal
+  web.begin();
+}
+void stopSetup() { web.stop(); dns.stop(); WiFi.softAPdisconnect(true); setupOn = false; WiFi.mode(WIFI_OFF); }
+
+/* ---------- firmware update over Wi-Fi (requested by the owner in the app) ---------- */
+String wifiOta() {
+  NetworkClientSecure tls; tls.setCACert(ROOT_CAS);
+  HTTPClient http; http.setTimeout(20000); http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  String url = ota.url.startsWith("http") ? ota.url : String("https://") + API_HOST + ota.url;
+  http.begin(tls, url);
+  int code = http.GET();
+  if (code != 200) { http.end(); return "download " + String(code); }
+  int len = http.getSize();
+  if (len <= 0 || (ota.size && (uint32_t)len != ota.size)) { http.end(); return "bad size"; }
+  if (!Update.begin(len, U_FLASH)) { http.end(); return Update.errorString(); }
+  mbedtls_sha256_context c; mbedtls_sha256_init(&c); mbedtls_sha256_starts(&c, 0);
+  WiFiClient* st = http.getStreamPtr(); uint8_t buf[1024]; int got = 0; uint32_t t0 = millis();
+  while (got < len && millis() - t0 < 180000) {
+    int n = st->readBytes(buf, min((int)sizeof buf, len - got));
+    if (n <= 0) continue;
+    if (Update.write(buf, n) != (size_t)n) { Update.abort(); http.end(); return "write failed"; }
+    mbedtls_sha256_update(&c, buf, n); got += n;
+  }
+  http.end();
+  uint8_t h[32]; mbedtls_sha256_finish(&c, h); mbedtls_sha256_free(&c);
+  char hex[65]; for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]); hex[64] = 0;
+  if (got != len || ota.sha != hex) { Update.abort(); ota.on = false; return "sha256 mismatch - not installed"; }
+  if (!Update.end(true)) return Update.errorString();
+  Serial.println("Wi-Fi OTA done, rebooting into " + ota.version);
+  delay(300); ESP.restart();
+  return "ok";
 }
 
 /* ---------- BLE ---------- */
 String infoJson() {
   JsonDocument d;
-  d["id"] = devId; d["fw"] = FW_VERSION; d["hw"] = HW_MODEL; d["bat"] = batteryPct();
+  d["id"] = devId; d["fw"] = FW_VERSION; d["hw"] = HW_MODEL; { uint8_t b = batteryPct(); if (b == 255) d["bat"] = nullptr; else d["bat"] = b; }
   d["rows"] = logRecords(); d["unsent"] = seqNext > sentSeq ? seqNext - sentSeq : 0; d["seq"] = seqNext;
   d["time_ok"] = timeOk; d["t"] = nowEpoch(); d["wifi"] = wifiCount(); d["paired"] = devToken.length() > 0;
   d["pair_mode"] = millis() < pairUntil; d["cfg_ver"] = cfg.cfg_ver; d["mpu"] = mpuOk;
   d["temp"] = tempC100() / 100.0; d["sq"] = squeezePct(); d["fw_latest"] = fwLatest;
+  d["fsr_mv"] = analogReadMilliVolts(PIN_FSR); d["sq_zero"] = cfg.sq_zero; d["sq_full"] = cfg.sq_full; d["bat_sense"] = (bool)BAT_SENSE;
   d["link"] = linkLost ? "lost" : (everSynced ? "ok" : "never"); d["last_sync"] = lastSyncEpoch;
   JsonObject c = d["config"].to<JsonObject>();
   c["log_interval_s"] = cfg.log_interval_s; c["upload_interval_s"] = cfg.upload_interval_s;
@@ -345,7 +459,7 @@ String infoJson() {
    (MTU 247 → 244 bytes). The full status with settings is read from INFO (long read). */
 String infoShort() {
   JsonDocument d;
-  d["cmd"] = "info"; d["id"] = devId; d["fw"] = FW_VERSION; d["bat"] = batteryPct();
+  d["cmd"] = "info"; d["id"] = devId; d["fw"] = FW_VERSION; { uint8_t b = batteryPct(); if (b == 255) d["bat"] = nullptr; else d["bat"] = b; }
   d["rows"] = logRecords(); d["unsent"] = seqNext > sentSeq ? seqNext - sentSeq : 0;
   d["time_ok"] = timeOk; d["t"] = nowEpoch(); d["wifi"] = wifiCount(); d["paired"] = devToken.length() > 0;
   d["pair_mode"] = millis() < pairUntil; d["link"] = linkLost ? "lost" : (everSynced ? "ok" : "never");
@@ -475,7 +589,7 @@ void handleCmd(const String& s) {
   }
   else if (cmd == "config") { applyConfigJson(d["config"]); if (d["cfg_ver"].is<uint32_t>()) { cfg.cfg_ver = d["cfg_ver"]; saveConfig(); } replyOk("config"); }
   else if (cmd == "calsq") {
-    uint32_t raw = 0; for (int i = 0; i < 16; i++) raw += analogRead(PIN_FSR); raw /= 16;
+    uint32_t raw = 0; for (int i = 0; i < 16; i++) raw += analogRead(PIN_FSR); raw /= 16;   // "zero" = lid unloaded, "full" = firm reference press
     if (String((const char*)(d["what"] | "")) == "full") cfg.sq_full = raw; else cfg.sq_zero = raw;
     saveConfig(); reply(String("{\"ok\":true,\"cmd\":\"calsq\",\"raw\":") + raw + "}");
   }
@@ -538,9 +652,10 @@ void loop() {
   // BOOT held 2 s: pairing mode for 120 s and an immediate upload attempt.
   static uint32_t bootDown = 0;
   if (digitalRead(PIN_BOOT) == LOW) { if (!bootDown) bootDown = ms; else if (ms - bootDown > 2000 && bootDown != 1) {
-      pairUntil = ms + 120000; uploadNow = true; bootDown = 1; blink(3, 150); } }
+      pairUntil = ms + 120000; uploadNow = true; bootDown = 1; blink(3, 150); if (!setupOn) startSetup(); } }
   else bootDown = 0;
 
+  if (setupOn) { dns.processNextRequest(); web.handleClient(); if (millis() > setupUntil) stopSetup(); }
   if (otaActive) { delay(2); return; }    // nothing else while new firmware is arriving
 
   if (mpuOk && ms - lastSample >= 10) {   // 100 Hz
@@ -560,7 +675,7 @@ void loop() {
 
   if (uploadNow || ms - lastUpload >= cfg.upload_interval_s * 1000UL) {
     uploadNow = false; lastUpload = ms;
-    if (!bleConnected) {   // try every interval, even with nothing new, so hotspot loss is noticed
+    if (!bleConnected || setupOn) {   // try every interval, even with nothing new, so hotspot loss is noticed
       bool more; String r = uploadOnce(more);
       Serial.printf("upload: %s\n", r.c_str());
       if (more) lastUpload = ms - cfg.upload_interval_s * 1000UL + 20000;

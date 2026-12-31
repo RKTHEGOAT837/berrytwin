@@ -20,7 +20,7 @@ export function bleSupported() {
   if (nativeBridge()) return { ok: true, via: "app" };
   if (navigator.bluetooth) return { ok: true, via: "web" };
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  return { ok: false, why: ios ? "iPhone can't talk to berries over Bluetooth. Pair berries and update firmware from the Android, Windows or Mac app; everything else works here." :
+  return { ok: false, why: ios ? "On iPhone, pair berries with a Wi-Fi code (Pair a berry → Wi-Fi code) and update firmware over Wi-Fi. Bluetooth-only tools (log download, live readings) need the Android, Windows or Mac app." :
                                  "This browser can't use Bluetooth. Use Chrome or Edge, the Windows app, or the phone app." };
 }
 

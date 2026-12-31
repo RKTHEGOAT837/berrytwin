@@ -59,17 +59,57 @@ Upload the contents of this folder (minus `node_modules`, `test`, `mobile`, `des
 | In-app notice | Admin → App releases → In-app notice |
 | **Berry firmware** | Admin → Firmware OTA → upload `BerryTwin.ino.bin` with a new version number (beta first, then stable). Every owner's app then shows "Update available". Tapping it downloads the file, checks its SHA-256 and sends it over Bluetooth; the berry checks the SHA-256 again before switching. |
 
+## Berry hardware (final colour print design)
+
+The print files and the assembly guide are in `hardware/print-files/` (from `BerryTwin_Color_Print_Files.zip`): read `Print and Assembly Notes.md` and `Final Assembly Guide.md`.
+
+| Part | Material | Size (mm) |
+|---|---|---|
+| Body (outer strawberry) | Red PETG | 64.9 × 64.9 × 59.0 |
+| Calyx lid | Green PETG | 60.7 × 61.5 × 4.5 |
+| Lid locating ring | Green PETG | 50.4 × 50.4 × 3.5 |
+| Electronics tray | Green PETG | 42.0 × 33.5 × 23.8 |
+| Lid sensor backing plate | Green PETG | 37.3 × 37.3 × 1.8 |
+| Pressure button | Green TPU | 13.3 × 13.3 × 3.3 |
+
+Print at 0.16 mm layers with five walls (PETG), and use the 0.20 mm flexible profile for the TPU button. All six STLs are watertight.
+
+**Wiring:**
+
+| Signal | Connection |
+|---|---|
+| Power | LiPo → charger → switch → 3.3 V regulator; everything on 3.3 V |
+| Motion sensor | SDA GPIO6, SCL GPIO7 |
+| Temperature | DQ GPIO4, 4.7 kΩ pull-up |
+| Pressure | GPIO3: 10 kΩ to 3.3 V, 10 kΩ to GND, with the force sensor and 100 nF from GPIO3 to GND. **A press lowers the voltage.** |
+| LED / BOOT | GPIO8 (active low) / GPIO9 |
+
+There is **no battery measurement** in this design (`BAT_SENSE 0`), so the apps show battery as "Not measured". To add it, put a 100k/100k divider from the cell to GPIO1 and set `BAT_SENSE 1`. **Switch the berry off before charging.**
+
+**Squeeze calibration:** defaults are 2150 raw unloaded and 400 at a firm press. Calibrate each berry with the lid closed: "empty" (unloaded), then "full" (your reference press), in the app's Bluetooth tools or the desktop Config editor. Firmware 2.2 converts old 2.1 defaults automatically.
+
 ## Berry firmware
 
-Pins (ESP32-C3 SuperMini): MPU6050 SDA 6 / SCL 7 · DS18B20 4 (4.7 kΩ pull-up) · FSR-402 to GPIO3 with 10 kΩ to GND · battery via 100k/100k divider to GPIO1 · LED 8 (active low) · BOOT 9.
+Current version: **2.2.0** (`site/firmware/berrytwin-2.2.0.bin`).
 
-Build (Arduino IDE 2 or arduino-cli): board **ESP32C3 Dev Module**, USB CDC On Boot **Enabled**, Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**. Libraries: NimBLE-Arduino 2.x, OneWire, DallasTemperature, ArduinoJson 7. Change `FW_VERSION` for every release.
+Build with Arduino IDE 2 or arduino-cli:
+- Board ESP32C3 Dev Module, USB CDC On Boot **Enabled**.
+- Partition scheme **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**.
+- Libraries: NimBLE-Arduino 2.x, OneWire, DallasTemperature, ArduinoJson 7.
+- Change `FW_VERSION` for every release.
 
-First flash of a new board: the web app's **Account → USB setup tool** (Chrome/Edge or the Windows app) writes bootloader, partitions, boot_app0 and app at 0x0 / 0x8000 / 0xE000 / 0x10000, after checking each file's SHA-256. After that, updates go over Bluetooth.
+**Pairing without Bluetooth (iPhone):**
+1. Hold BOOT for 2 s. That opens Bluetooth pairing for 2 minutes, plus a Wi-Fi setup network for 10 minutes.
+2. Join **BerryTwin-XXXX** (password `berrytwin`). A setup page opens at 192.168.4.1. It shows a 6-digit code and asks for the hotspot details.
+3. Once the berry reaches the internet, it registers the code (`POST /api/devices/claim`). The owner types the code in the app (`POST /api/devices/pair-code`).
 
-**BLE service** `6e7b0001-…`: INFO (read/notify JSON), CMD (write JSON: `info time pairinfo wifi wifitest config calsq dump ack upload identify clear forget reboot`), RESP (notify), OTA_CTRL (`begin/end/abort`), OTA_DATA (write-without-response, acked every 4 KB).
+**Firmware updates:**
+- **Over Wi-Fi (every phone):** "Update over Wi-Fi" sets `fw_pending` (`POST /api/devices/<id>/ota-wifi`). At its next sync the berry downloads the file over HTTPS, checks size and SHA-256, installs it and restarts.
+- **Over Bluetooth:** Android, Windows and Mac.
 
-**Log record** (16 bytes): time, peak g ×100, °C ×100, squeeze %, battery %, flags, boot id, sequence. Readings taken before the clock is set are stamped with time since boot and corrected once the phone or NTP sets the clock.
+**First flash:** use the USB setup tool in the Windows/Mac app.
+
+**BLE:** see `docs/CONTRACT.md`. Notifications are at most 244 bytes; read INFO for the full status.
 
 ## Phone app builds
 

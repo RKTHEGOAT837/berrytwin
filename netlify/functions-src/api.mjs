@@ -600,6 +600,19 @@ async function route(req, url, path, method, body, context) {
     return json(200, { ok: true, shared: true, ...rep });
   }
 
+
+  /* Wi-Fi pairing (no Bluetooth, e.g. iPhone): the berry in setup mode registers a 6-digit
+     code; the owner types it in the app within 20 minutes. */
+  if (method === "POST" && path === "/devices/claim") {
+    const id = clean(body.id, 20).toLowerCase(), code = clean(body.code, 6), tok = clean(body.token, 80);
+    if (!/^[0-9a-f]{12}$/.test(id) || !/^\d{6}$/.test(code) || tok.length < 16) return json(400, { error: "bad claim" });
+    const rk = "rl/claim/" + id;
+    const hits = ((await get(rk)) || []).filter(x => now() - x < 3600 * 1000);
+    if (hits.length >= 10) return json(429, { error: "too many claims" });
+    await set(rk, [...hits, now()]);
+    await set("claim/" + code, { id, token_hash: await sha256(tok), fw: clean(body.fw, 20), hw: clean(body.hw, 20), t: now() });
+    return json(200, { ok: true });
+  }
   /* ---- the berry itself (over the phone's hotspot) ---- */
   if (method === "POST" && path === "/ingest") {
     const id = clean(req.headers.get("x-device-id"), 20).toLowerCase();
@@ -618,8 +631,10 @@ async function route(req, url, path, method, body, context) {
     dev.last_upload = now(); dev.link_lost = false; dev.link_lost_at = null;
     const syncs = ((await get("sync/" + id)) || []); syncs.push(now()); await set("sync/" + id, syncs.slice(-3000));
     await set("dev/" + id, dev);
+    if (dev.fw_pending && dev.fw === dev.fw_pending.version) { dev.fw_pending = null; dev.fw_updated = now(); await set("dev/" + id, dev); }
     const fw = await latestFirmware(dev.channel || "stable", dev.hw || "bt-c3");
     return json(200, { ok: true, accepted: res.added, alerts, time: Math.floor(now() / 1000),
+      ota: dev.fw_pending ? { version: dev.fw_pending.version, url: dev.fw_pending.url, sha256: dev.fw_pending.sha256, size: dev.fw_pending.size } : undefined,
       cfg_ver: dev.cfg_ver || 1, config: { ...DEFAULT_CONFIG, ...(dev.config || {}) },
       fw_latest: fw ? fw.version : null, fw_update: fw && dev.fw ? cmpVer(dev.fw, fw.version) < 0 : false });
   }
@@ -760,6 +775,23 @@ async function route(req, url, path, method, body, context) {
     await audit(email, "berry paired", id);
     return json(200, { ok: true, device: publicDev(dev) });
   }
+
+  if (path === "/devices/pair-code" && method === "POST") {
+    const code = clean(body.code, 10).replace(/\D/g, "");
+    const c = code.length === 6 ? await get("claim/" + code) : null;
+    if (!c || now() - c.t > 20 * 60 * 1000) return json(404, { error: "That code isn't valid (yet). Make sure the berry has connected to the hotspot — the setup page says \"Connected\" — and try again. Codes last 20 minutes." });
+    const slots = await kitSlots(me);
+    if (!slots) return json(403, { error: "Activate your kit first (Account → Activate kit).", needs_activation: true });
+    const mine = await devicesOf(email);
+    let dev = await get("dev/" + c.id);
+    if (dev && dev.owner && dev.owner !== email) return json(409, { error: "This berry belongs to another account. Ask its owner to remove it first." });
+    if ((!dev || !dev.owner) && mine.length >= slots) return json(403, { error: `Your kit allows ${slots} berries. Remove one first.` });
+    dev = { ...(dev || {}), id: c.id, owner: email, name: clean(body.name, 40) || dev?.name || ("Berry " + c.id.slice(-4).toUpperCase()),
+            token_hash: c.token_hash, paired_at: now(), fw: c.fw || dev?.fw || "", hw: c.hw || "bt-c3", config: dev?.config || {}, cfg_ver: dev?.cfg_ver || 1 };
+    await set("dev/" + c.id, dev); await del("claim/" + code);
+    await audit(email, "berry paired (Wi-Fi code)", c.id);
+    return json(200, { ok: true, device: publicDev(dev) });
+  }
   if ((m = path.match(/^\/devices\/([0-9a-f]{12})(\/.*)?$/))) {
     const id = m[1], sub = m[2] || "";
     const dev = await get("dev/" + id);
@@ -799,6 +831,15 @@ async function route(req, url, path, method, body, context) {
       const alerts = await checkAlerts(dev, rows);
       await set("dev/" + id, dev);
       return json(200, { ok: true, accepted: res.added, alerts });
+    }
+    if (sub === "/ota-wifi" && method === "POST") {
+      if (body.cancel) { dev.fw_pending = null; await set("dev/" + id, dev); return json(200, { ok: true, device: publicDev(dev) }); }
+      const fw = await latestFirmware(dev.channel || "stable", dev.hw || "bt-c3");
+      if (!fw) return json(404, { error: "No firmware published yet." });
+      if (dev.fw && cmpVer(dev.fw, fw.version) >= 0) return json(400, { error: `This berry already runs ${dev.fw}.` });
+      dev.fw_pending = { version: fw.version, url: fw.static ? fw.file : "/api/firmware/file/" + encodeURIComponent(fw.version), sha256: fw.sha256, size: fw.size, requested: now() };
+      await set("dev/" + id, dev);
+      return json(200, { ok: true, device: publicDev(dev), note: `The berry installs ${fw.version} by itself at its next sync over the hotspot (within 8 minutes).` });
     }
     if (sub === "/firmware-done" && method === "POST") {
       dev.fw = clean(body.version, 20); dev.fw_pending = null; dev.fw_updated = now();

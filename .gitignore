@@ -9,3 +9,4 @@ mobile/ios/
 driver/android/
 driver/ios/
 test/*.png
+hardware/

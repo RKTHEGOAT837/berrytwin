@@ -72,7 +72,7 @@ function rowsOf(t, b) {
     const lost = lostAt(t, s);
     let flags = 0;
     if (lost && !wasLost) flags = 4; if (!lost && wasLost) flags = 8; wasLost = lost;
-    out.push([s, +g.toFixed(2), +temp.toFixed(2), sq, Math.max(5, 96 - Math.floor((s - t.start) / 1500)), flags]);
+    out.push([s, +g.toFixed(2), +temp.toFixed(2), sq, null, flags]);
   }
   // The cloud only has what was synced: during a live trip, rows after the last 8-minute sync aren't up yet.
   if (!t.end) { const lastSync = lastSyncOf(t); return out.filter(r => r[0] <= lastSync); }
@@ -119,7 +119,7 @@ function pubTrip(t) {
 }
 function devNow(b) {
   const t = trips()[0], rows = rowsOf(t, b), last = rows[rows.length - 1], lost = lostAt(t, t.now);
-  return { id: b.id, name: b.name, fw: b.fw, hw: "bt-c3", battery: last?.[4] ?? 90, last_seen: lastSyncOf(t) * 1000, online: !lost, rssi: -58,
+  return { id: b.id, name: b.name, fw: b.fw, hw: "bt-c3", battery: null, last_seen: lastSyncOf(t) * 1000, online: !lost, rssi: -58,
     paired_at: (t.start - 7 * 86400) * 1000, config: CONFIG, cfg_ver: 3, rows: 1200 + rows.length, last, fw_pending: null,
     link: lost ? "lost" : "ok", last_upload: lastSyncOf(t) * 1000, lost_since: lost ? (t.start + t.outages.find(([m, len]) => t.now >= t.start + m * MIN && t.now < t.start + (m + len) * MIN)[0] * MIN) * 1000 : null,
     driver_ble: { connected: true, t: Date.now() - 60000 } };
