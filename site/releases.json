@@ -21,10 +21,10 @@
     "notes": "Dark mode that follows your phone."
   },
   "driver_android": {
-    "version": "2.2.0",
+    "version": "2.2.1",
     "min": "2.1.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.2.0/BerryTwin-Driver-2.2.0.apk",
-    "sha256": "eb5a26f77f58961d170e391e1d81d8a846abca19965aa2e2b7b632af6ccdf3de",
-    "notes": "Messages from the owner, read aloud in your language, with one-tap replies."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.2.1/BerryTwin-Driver-2.2.1.apk",
+    "sha256": "da5bcab9e49c69b0bdc95603622ecc67c1eab0030e85c9479b519b47ac60abb6",
+    "notes": "Messages from the owner, read aloud in your language, with one-tap replies. Tells you when a new version is out."
   }
 }
