@@ -57,11 +57,15 @@
       </div>
 
       <div class="card">
-        <h3><span class="n">2</span>Join the trip as the driver</h3>
+        <h3><span class="n">2</span>Who is the driver?</h3>
+        <div class="field"><select id="mode"><option value="page">This page is the driver (simulated GPS)</option><option value="app">The real BerryTwin Driver app on my phone</option></select></div>
+        <div id="appMode" class="notice info small hide" style="margin-bottom:10px">Type the driver code in the <b>BerryTwin Driver app</b> on your phone, not here — if both join with the same code, the phone is signed out of the trip. This page then plays only the virtual berries; the route on the map is the phone's real GPS in the owner app.</div>
+        <div id="pageMode">
         <p class="small muted">In the owner app, start a trip with the virtual berries on it and press <b>Driver code</b>. Type the 6-character code here.</p>
         <div class="two"><div class="field"><label>Driver code</label><input id="dcode" maxlength="8" placeholder="e.g. K7P2QD" style="text-transform:uppercase;font-family:var(--mono);letter-spacing:.12em"></div>
           <div class="field"><label>Driver name</label><input id="dname" value="Simulated driver"></div></div>
         <button class="btn ghost" id="join">Join trip</button> <span class="small" id="joinRes"></span>
+        </div>
       </div>
 
       <div class="card">
@@ -206,6 +210,9 @@ async function loadTrip() {
   return true;
 }
 $("#join").onclick = join;
+$("#mode").value = S.mode || "page";
+const showMode = () => { const app = $("#mode").value === "app"; $("#appMode").classList.toggle("hide", !app); $("#pageMode").classList.toggle("hide", app); S.mode = $("#mode").value; save(); };
+$("#mode").onchange = showMode; showMode();
 
 /* ---------- map ---------- */
 const map = L.map("map", { zoomControl: true, attributionControl: true }).fitBounds(L.latLngBounds(PTS).pad(0.05));
@@ -234,11 +241,13 @@ function setState(s, cls) { const el = $("#state"); el.textContent = s; el.class
 async function play() {
   if (run.on && run.paused) { run.paused = false; run.last = performance.now(); setState("driving", "ok"); $("#pause").textContent = "Pause"; return; }
   if (!(await checkPairing(false)) && !S.berries.some(b => b.paired)) { log("Pair at least one virtual berry first (step 1). The trip will still play GPS only.", "w"); }
-  if (!S.driverToken || !(await loadTrip())) { if (!(await join())) { log("Join the trip first (step 2).", "b"); return; } }
-  const sc = scenario();
+  const appDriver = $("#mode").value === "app";
+  if (!appDriver && (!S.driverToken || !(await loadTrip()))) { if (!(await join())) { log("Join the trip first (step 2).", "b"); return; } }
+  const sc = scenario(); sc.appDriver = appDriver;
   Object.assign(run, { on: true, paused: false, sc, t0: performance.now(), last: performance.now(), elapsed: 0, d: 0, gpsBuf: [], gpsN: 0, lostOpen: false, lostSeg: null, nextSync: sc.sync, lastSpeed: 0 }); secAcc = 0; gpsAcc = 0; lastT = {};
-  run.berries = S.berries.filter(b => b.paired && (S.tripDevices || []).includes(b.id)).map(b => ({ ...b, rows: [], temp: 4.6 + Math.random() * .8, sq: 8 + Math.random() * 4, lostWritten: false, wasLost: false, sent: 0, knocks: 0 }));
-  if (!run.berries.length && S.berries.some(b => b.paired)) log("None of the paired virtual berries are on this trip — add them to the trip in the owner app.", "w");
+  run.berries = S.berries.filter(b => b.paired && (appDriver || (S.tripDevices || []).includes(b.id))).map(b => ({ ...b, rows: [], temp: 4.6 + Math.random() * .8, sq: 8 + Math.random() * 4, lostWritten: false, wasLost: false, sent: 0, knocks: 0 }));
+  if (appDriver) { $("#tripTitle").textContent = "Berries only — the Driver app on your phone is the driver"; log("Berries-only mode: make sure these virtual berries are on the trip in the owner app.", "i"); }
+  if (!appDriver && !run.berries.length && S.berries.some(b => b.paired)) log("None of the paired virtual berries are on this trip — add them to the trip in the owner app.", "w");
   done.setLatLngs([]); lostLine.forEach(l => l.remove()); lostLine.length = 0;
   ["#play"].forEach(s => $(s).disabled = true); $("#pause").disabled = false; $("#stop").disabled = false;
   setState("driving", "ok"); renderBStat();
@@ -281,7 +290,7 @@ function step(f, dt) {
   // driver phone: a GPS fix every 3 s, uploaded every 9 s
   gpsAcc += dt;
   if (gpsAcc >= 3) { gpsAcc = 0; run.gpsBuf.push([now(), +lat.toFixed(6), +lon.toFixed(6), +run.lastSpeed.toFixed(1), Math.round(4 + Math.random() * 10)]); }
-  if (run.gpsBuf.length >= 3) sendGps();
+  if (run.gpsBuf.length >= 3) { if (run.sc.appDriver) run.gpsBuf.length = 0; else sendGps(); }
 
   // berries: one row a second of trip time is too many; write a row every 2 s plus knock events
   secAcc += dt;
@@ -325,6 +334,7 @@ async function syncBerry(b, lost) {
   else { b.rows.unshift(...rows); log(`${esc(b.label)}: sync failed (${esc(r.j.error || r.status)})`, "b"); if (r.j.needs_pairing) { log("This virtual berry is no longer paired. Make new codes in step 1.", "b"); } }
 }
 async function bleStatus(lost) {
+  if (run.sc.appDriver) return;
   for (const b of run.berries) call("/driver/ble", { body: { device_id: b.id, connected: !lost, rssi: -60 }, headers: { authorization: "Bearer " + S.driverToken } }).catch(() => {});
 }
 let gpsBusy = false;
@@ -345,7 +355,7 @@ async function finish(ended) {
   setState(ended ? "ended by owner" : "arrived", "info");
   $("#play").disabled = false; $("#pause").disabled = true; $("#stop").disabled = true; $("#pause").textContent = "Pause";
   if (!ended) {
-    if (run.gpsBuf.length) await sendGps();
+    if (run.gpsBuf.length && !run.sc.appDriver) await sendGps();
     for (const b of run.berries) await syncBerry(b, false);
     log(`Arrived at Ahmedabad APMC. ${run.gpsN} GPS points uploaded. End the trip in the owner app to see the final report and grades.`, "ok");
   }

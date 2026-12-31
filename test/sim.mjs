@@ -50,4 +50,14 @@ ok(rep.trip.points > 5, "GPS points " + rep.trip.points);
 const al = await call("/alerts", null, s); ok(al.unread > 0, "alerts raised: " + al.unread);
 ok(!errs.length, "no page errors " + errs.join(" | "));
 await pg.screenshot({ path: "/tmp/sim-end.png" });
+// mode 2: the real Driver app is the driver, the page plays berries only
+const trip2 = (await call("/trips", { name: "Phone driver run", devices: ids }, s)).trip;
+const dc2 = (await call(`/trips/${trip2.id}/driver`, {}, s)).code;
+const phone = await call("/driver/join", { code: dc2, name: "Real phone" });
+await call("/driver/gps", { points: [[Math.floor(Date.now() / 1000), 17.92, 73.66, 20, 5]] }, phone.driver_token);
+await pg.selectOption("#mode", "app"); await pg.click("#play"); await pg.waitForTimeout(27000);
+const still = await call("/driver/trip", null, phone.driver_token);
+ok(still.ok && still.devices.length === 2, "phone driver still signed in; it sees " + still.devices.map(d => d.name + (d.online ? " online" : "")).join(", "));
+const rep2 = await call(`/trips/${trip2.id}`, null, s);
+ok((rep2.summary || []).every(x => x.rows > 0 || x.readings > 0 || x.score != null) && rep2.trip.points === 1, `berries-only: report has ${(rep2.summary||[]).length} berries, GPS only from the phone (${rep2.trip.points} point)`);
 await br.close();
