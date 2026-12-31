@@ -1,0 +1,52 @@
+# Builds the Windows installer and the Mac disk image on GitHub's Windows and macOS
+# servers and attaches them to the same GitHub Release the website's Download page uses.
+name: Desktop apps
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win nsis --x64 -c.win.target=nsis -c.win.signAndEditExecutable=true
+            glob: "desktop/release/*.exe"
+          - os: macos-latest
+            args: --mac dmg --universal -c.mac.target=dmg
+            glob: "desktop/release/*.dmg"
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - name: Build
+        run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Version
+        run: echo "V=$(node -p "require('./package.json').version")" >> $GITHUB_ENV
+      - name: Checksums
+        run: |
+          cd release
+          for f in *.exe *.dmg; do [ -f "$f" ] || continue; shasum -a 256 "$f" > "$f.sha256"; done
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with: { name: "desktop-${{ matrix.os }}", path: "desktop/release/*.sha256" }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.V }}
+          name: BerryTwin ${{ env.V }}
+          files: |
+            ${{ matrix.glob }}
+            desktop/release/*.sha256

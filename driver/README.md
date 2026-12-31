@@ -1,0 +1,80 @@
+# BerryTwin Driver (Android + iPhone)
+
+The truck driver's app. It does **one thing**: join the trip and show its status.
+
+- **Walkthrough** (first run, re-open with **?**): 4 big steps — hotspot ON (2.4 GHz /
+  "Maximise Compatibility"), type the trip code, allow location "all the time", watch the berries.
+  English / हिंदी / ગુજરાતી (also switchable from the **A / अ / અ** button). **Watch setup video**
+  plays `https://berrytwin.netlify.app/media/berry-setup.mp4` in-app (expo-av) and falls back to the browser.
+- **Join**: 6-character code from the owner (auto uppercase) + name + optional phone →
+  `POST /api/driver/join`. The `driver_token` is kept in the secure store.
+- **Status** (the only main screen): trip name, from → to, vehicle; **Recording route** (GPS on/off,
+  last fix, points waiting to send); **Hotspot** reminder; every berry on the trip (label, online / last seen,
+  battery, hotspot OK / LOST since hh:mm) from `GET /api/driver/trip` every 60 s and on pull-down;
+  **Connect by Bluetooth** per berry (scans for the BerryTwin service, picks the berry by its advertised
+  name `BerryTwin-XXXXXXXX`, otherwise asks, strongest signal first) → time sync, live INFO (battery,
+  readings not sent, hotspot link) and, if the berry has unsent readings and lost the hotspot,
+  **Send readings now** (BLE `dump` → `POST /api/driver/upload/<id>` in chunks of 2000 → BLE `ack` only after
+  the server accepted them). `POST /api/driver/ble` heartbeats every 60 s while connected (and `connected:false`
+  on disconnect). **Keep screen on** switch. **End my trip** (confirmation → `POST /api/driver/leave`).
+- **GPS**: starts right after joining (Android foreground-service notification
+  "BerryTwin is recording the trip"; iOS background location). Fixes every ~10 s / 20 m are buffered in
+  AsyncStorage and sent to `POST /api/driver/gps` every 60 s (from the background task and from a
+  foreground timer), so dead zones are filled in later. If the app is killed, recording restarts at the
+  next launch. Recording stops when the trip is over (`/driver/trip` says `status:"done"`, or any driver call
+  answers 401/410) or the driver ends it.
+
+Code: `src/App.tsx` (flow), `src/screens/{Walkthrough,Join,Status,VideoModal}.tsx`, `src/api.ts`,
+`src/gps.ts` (background task), `src/ble.ts` (Berry over react-native-ble-plx), `src/i18n.tsx`, `src/theme.ts`.
+Protocol and endpoints: `../docs/CONTRACT.md`.
+
+| | |
+|---|---|
+| App name | BerryTwin Driver, version 2.1.0 |
+| Bundle id / package | `in.khetlabs.berrytwin.driver` (iOS + Android) |
+| Scheme | `berrytwindriver://` |
+| Expo | SDK 52, React Native 0.76.9, TypeScript |
+| Server | `BERRYTWIN_URL` env (default https://berrytwin.netlify.app) |
+
+## Build in the cloud (no Android Studio / Xcode needed)
+
+```bash
+cd driver
+npm install
+npx eas login                       # the owner's Expo account
+npx eas init                        # once; prints the project id
+export EAS_PROJECT_ID=<that id>     # also add it under the project's EAS environment variables
+
+npx eas build -p android --profile preview      # installable .apk (share the link / QR)
+npx eas build -p android --profile production   # .aab for Google Play
+npx eas build -p ios --profile production       # needs an Apple Developer account; EAS handles certificates
+npx eas submit -p ios                           # → TestFlight / App Store
+```
+
+Over-the-air JavaScript updates (same version only): `npm run update -- "fix text"`.
+Change `version` in `app.config.ts` (and build again) for any native change.
+
+## Build locally (alternative)
+
+Android (Android Studio + JDK 17 installed):
+
+```bash
+npx expo prebuild --platform android --clean
+npx expo run:android --variant release        # or open ./android in Android Studio → Build → APK
+```
+
+iPhone (a Mac with Xcode): `npx expo prebuild --platform ios --clean && npx expo run:ios --configuration Release`
+(or open `ios/BerryTwinDriver.xcworkspace` in Xcode, pick your team, Archive).
+
+Development on a phone: this app uses native Bluetooth and background location, so **Expo Go is not enough** —
+use a development build (`npx eas build -p android --profile preview` then `npx expo start`), or `npx expo run:android`.
+
+## Testing checklist on real phones
+
+1. First run: walkthrough shows, language chips switch text, video plays (and "Open in browser" works).
+2. Join with a code made by the owner (`Trips → Driver code`). Wrong code shows the server message.
+3. Allow location "all the time" → the notification appears (Android) / blue pill (iOS); lock the phone for 10 min,
+   check the owner's live map moves every minute. Airplane mode for 5 min → "Waiting to send" grows, then drains.
+4. Turn the hotspot off → after ~16 min the berry shows **Hotspot LOST**; Connect by Bluetooth → Send readings now →
+   "readings not sent" goes to 0 and the owner sees the readings.
+5. Owner ends the trip → the app returns to the Join screen with "This trip has ended".

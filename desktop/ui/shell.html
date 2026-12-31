@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob: https://berrytwin.netlify.app; media-src https://berrytwin.netlify.app file:; connect-src 'self' file: https://berrytwin.netlify.app; frame-src https://berrytwin.netlify.app">
+<title>BerryTwin</title>
+<link rel="stylesheet" href="bt.css">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header class="topnav">
+  <div class="brand"><img src="logo.svg" alt=""> BerryTwin</div>
+  <nav class="sections" role="tablist">
+    <button data-sec="dashboard" class="on" title="Ctrl/⌘+1"><span data-ic="grid"></span>Dashboard</button>
+    <button data-sec="tools" title="Ctrl/⌘+2"><span data-ic="wrench"></span>Developer tools</button>
+    <button data-sec="help" title="Ctrl/⌘+3"><span data-ic="help"></span>Help</button>
+  </nav>
+  <div class="grow"></div>
+  <span id="netPill" class="pill"><span class="sdot"></span>Online</span>
+  <span id="berryPill" class="pill" title="Bluetooth berry">No berry</span>
+  <span id="acctPill" class="pill" title="Cloud account">Signed out</span>
+  <span class="tiny muted" id="ver"></span>
+</header>
+
+<section id="sec-dashboard" class="sec">
+  <div id="dashBar" class="dashbar">
+    <button class="btn sm ghost" id="dBack" title="Back"><span data-ic="arrow-left"></span></button>
+    <button class="btn sm ghost" id="dHome">Home</button>
+    <button class="btn sm ghost" id="dReload" title="Reload (F5)"><span data-ic="refresh"></span>Reload</button>
+    <span class="tiny muted" id="dUrl"></span>
+  </div>
+  <div id="dashHost" class="dashhost"></div>
+  <div id="dashOffline" class="empty hide">
+    <div class="big"><span data-ic="wifi-off"></span></div><h3>The dashboard needs the internet</h3>
+    <p>Your berries keep logging on their own and sync later. The <b>Developer tools</b> work offline (Bluetooth, USB, serial, simulator export).</p>
+    <button class="btn" id="dRetry">Try again</button> <button class="btn ghost" data-go="tools">Open Developer tools</button>
+  </div>
+</section>
+
+<section id="sec-tools" class="sec hide">
+  <aside class="side dev">
+    <div class="side-h">Device</div>
+    <a class="nl" href="#/devices"><span class="ic" data-ic="cpu"></span>Devices</a>
+    <a class="nl" href="#/console"><span class="ic" data-ic="terminal"></span>BLE console</a>
+    <a class="nl" href="#/sensors"><span class="ic" data-ic="activity"></span>Live sensors</a>
+    <a class="nl" href="#/config"><span class="ic" data-ic="sliders"></span>Config editor</a>
+    <a class="nl" href="#/hotspot"><span class="ic" data-ic="wifi"></span>Hotspot</a>
+    <a class="nl" href="#/log"><span class="ic" data-ic="file"></span>Log</a>
+    <div class="side-h">Firmware &amp; USB</div>
+    <a class="nl" href="#/firmware"><span class="ic" data-ic="upload"></span>Firmware</a>
+    <a class="nl" href="#/serial"><span class="ic" data-ic="plug"></span>Serial monitor</a>
+    <div class="side-h">Testing</div>
+    <a class="nl" href="#/simulator"><span class="ic" data-ic="truck"></span>Simulator</a>
+    <a class="nl" href="#/api"><span class="ic" data-ic="code"></span>API tester</a>
+    <a class="nl" href="#/account"><span class="ic" data-ic="user"></span>Cloud account</a>
+    <div class="sp grow"></div>
+    <div class="tiny side-foot" id="sideFoot"></div>
+  </aside>
+  <main class="main dev" id="view"></main>
+</section>
+
+<section id="sec-help" class="sec hide"><main class="main" id="help"></main></section>
+
+<script src="vendor/esptool.js"></script>
+<script src="ble.js"></script>
+<script src="devtools.js"></script>
+</body>
+</html>

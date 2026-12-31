@@ -1,0 +1,11 @@
+**/node_modules/
+**/.expo/
+.netlify/
+*.log
+desktop/release/
+firmware/build/
+mobile/android/
+mobile/ios/
+driver/android/
+driver/ios/
+test/*.png

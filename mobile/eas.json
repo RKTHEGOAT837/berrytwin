@@ -1,0 +1,8 @@
+{
+  "cli": { "version": ">= 14.0.0", "appVersionSource": "remote" },
+  "build": {
+    "preview": { "distribution": "internal", "channel": "production", "android": { "buildType": "apk" } },
+    "production": { "channel": "production", "autoIncrement": true, "android": { "buildType": "app-bundle" } }
+  },
+  "submit": { "production": {} }
+}

@@ -1,0 +1,73 @@
+{
+  "name": "berrytwin-desktop",
+  "productName": "BerryTwin",
+  "version": "2.1.0",
+  "description": "BerryTwin for Windows and macOS \u2014 produce transit monitoring, with developer tools",
+  "author": "KhetLabs",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win dir --x64",
+    "dist:mac": "electron-builder --mac zip --x64 --arm64"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "in.khetlabs.berrytwin",
+    "productName": "BerryTwin",
+    "artifactName": "BerryTwin-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "build/icon.png",
+      "ui/**/*"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "BerryTwin",
+      "artifactName": "BerryTwin-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "BerryTwin-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSBluetoothAlwaysUsageDescription": "BerryTwin uses Bluetooth to connect to your berries: read their status and logs, change settings and update their firmware.",
+        "NSBluetoothPeripheralUsageDescription": "BerryTwin uses Bluetooth to connect to your berries.",
+        "NSLocationWhenInUseUsageDescription": "BerryTwin can show your position on a trip map when you allow it.",
+        "LSMinimumSystemVersion": "10.15"
+      }
+    },
+    "dmg": {
+      "artifactName": "BerryTwin-${version}-mac.${ext}",
+      "title": "BerryTwin ${version}"
+    }
+  }
+}

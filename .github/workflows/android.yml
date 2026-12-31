@@ -1,0 +1,59 @@
+# Builds the two real Android apps (BerryTwin and BerryTwin Driver) on GitHub's servers
+# and publishes the APKs as a GitHub Release, which is what the website's Download page links to.
+name: Android apps
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "driver/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: mobile
+            out: BerryTwin
+          - app: driver
+            out: BerryTwin-Driver
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: "${{ matrix.app }}/package-lock.json" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+        env: { EXPO_NO_TELEMETRY: 1 }
+      - name: Build the release APK
+        working-directory: ${{ matrix.app }}/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Name and checksum
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "V=$V" >> $GITHUB_ENV
+          mkdir -p ../dist
+          cp android/app/build/outputs/apk/release/app-release.apk ../dist/${{ matrix.out }}-$V.apk
+          (cd ../dist && sha256sum ${{ matrix.out }}-$V.apk > ${{ matrix.out }}-$V.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.out }}-apk", path: "dist/*" }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.V }}
+          name: BerryTwin ${{ env.V }}
+          files: dist/*
+          make_latest: true
+          body: |
+            Android apps for BerryTwin ${{ env.V }}.
+            - **BerryTwin** (owners): `BerryTwin-${{ env.V }}.apk`
+            - **BerryTwin Driver** (drivers): `BerryTwin-Driver-${{ env.V }}.apk`
+            Install: download the APK on the phone, open it, allow "Install unknown apps" for your browser.
+            iPhone: open https://berrytwin.netlify.app/iphone in Safari and add it to the Home Screen.

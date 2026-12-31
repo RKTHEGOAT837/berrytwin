@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500" font-family="Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">
+<rect width="600" height="500" fill="#f8fafc"/>
+<!-- header -->
+<rect width="600" height="52" fill="#fff"/><line x1="0" y1="52.5" x2="600" y2="52.5" stroke="#e2e8f0"/>
+<text x="20" y="32" font-size="15" font-weight="600" fill="#0f172a">Mahabaleshwar → Ahmedabad</text>
+<rect x="252" y="17" width="46" height="21" rx="10.5" fill="#fff1f2" stroke="#fecdd3"/><circle cx="263" cy="27.5" r="3" fill="#be123c"/><text x="271" y="31.5" font-size="11" font-weight="500" fill="#be123c">Live</text>
+<rect x="470" y="14" width="110" height="26" rx="5" fill="#fff" stroke="#e2e8f0"/><text x="525" y="31" font-size="11.5" font-weight="500" fill="#0f172a" text-anchor="middle">Email report</text>
+<!-- map card -->
+<rect x="16" y="68" width="568" height="252" rx="8" fill="#fff" stroke="#e2e8f0"/>
+<rect x="24" y="76" width="552" height="236" rx="5" fill="#f1f5f9"/>
+<g stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"><path d="M24 128 L190 158 L300 118 L576 168"/><path d="M60 312 L150 230 L280 262 L576 300"/><path d="M420 76 L372 312"/></g>
+<g stroke="#e2e8f0" stroke-width="2" fill="none"><path d="M24 128 L190 158 L300 118 L576 168"/><path d="M60 312 L150 230 L280 262 L576 300"/><path d="M420 76 L372 312"/></g>
+<path d="M62 290 C120 262 150 222 210 214 S318 190 350 152 S452 112 530 98" fill="none" stroke="#be123c" stroke-width="4" stroke-linecap="round"/>
+<path d="M262 202 C292 192 318 182 338 164" fill="none" stroke="#6d28d9" stroke-width="5" stroke-dasharray="7 6" stroke-linecap="round" opacity=".8"/>
+<circle cx="62" cy="290" r="7" fill="#15803d" stroke="#fff" stroke-width="2.5"/><circle cx="530" cy="98" r="7" fill="#0f172a" stroke="#fff" stroke-width="2.5"/>
+<g stroke="#fff" stroke-width="2.5"><circle cx="160" cy="232" r="7" fill="#d97706"/><circle cx="230" cy="210" r="9" fill="#dc2626"/><circle cx="262" cy="202" r="6" fill="#6d28d9"/><circle cx="338" cy="164" r="6" fill="#1d4ed8"/><circle cx="392" cy="134" r="7" fill="#d97706"/><circle cx="460" cy="114" r="9" fill="#dc2626"/></g>
+<g transform="translate(196,224)"><rect width="122" height="36" rx="6" fill="#0f172a"/><text x="12" y="15" font-size="10" fill="#94a3b8">Hard knock</text><text x="12" y="29" font-size="11.5" font-weight="600" fill="#fff">6.4 g · 38 km/h</text></g>
+<g font-size="10" fill="#64748b"><circle cx="40" cy="300" r="0"/>
+<rect x="420" y="282" width="148" height="22" rx="4" fill="#fff" stroke="#e2e8f0"/><circle cx="432" cy="293" r="3.5" fill="#d97706"/><text x="440" y="297">Warn</text><circle cx="476" cy="293" r="3.5" fill="#dc2626"/><text x="484" y="297">Hard</text><line x1="514" y1="293" x2="528" y2="293" stroke="#6d28d9" stroke-width="2.5" stroke-dasharray="4 3"/><text x="532" y="297">Lost</text></g>
+<!-- grade cards -->
+<g transform="translate(16,336)"><rect width="280" height="72" rx="8" fill="#fff" stroke="#e2e8f0"/><rect x="16" y="18" width="36" height="36" rx="6" fill="#f7fee7" stroke="#d9f99d"/><text x="34" y="42" font-size="16" font-weight="650" fill="#4d7c0f" text-anchor="middle">B</text>
+<text x="66" y="33" font-size="13" font-weight="600" fill="#0f172a">Berry A · top crate</text><text x="66" y="51" font-size="11.5" fill="#64748b">2 hard knocks · 7.1 °C avg</text></g>
+<g transform="translate(304,336)"><rect width="280" height="72" rx="8" fill="#fff" stroke="#e2e8f0"/><rect x="16" y="18" width="36" height="36" rx="6" fill="#f0fdf4" stroke="#bbf7d0"/><text x="34" y="42" font-size="16" font-weight="650" fill="#15803d" text-anchor="middle">A</text>
+<text x="66" y="33" font-size="13" font-weight="600" fill="#0f172a">Berry B · foam liner</text><text x="66" y="51" font-size="11.5" fill="#64748b">0 hard knocks · 6.8 °C avg</text></g>
+<!-- chart -->
+<g transform="translate(16,420)"><rect width="568" height="68" rx="8" fill="#fff" stroke="#e2e8f0"/><text x="16" y="22" font-size="10.5" font-weight="500" fill="#64748b" letter-spacing=".5">KNOCKS (G)</text>
+<line x1="16" y1="38" x2="552" y2="38" stroke="#d97706" stroke-dasharray="3 3" opacity=".7"/><line x1="16" y1="58" x2="552" y2="58" stroke="#f1f5f9"/>
+<polyline points="16,56 50,54 80,55 110,44 130,55 170,53 200,28 220,54 260,52 300,42 330,55 370,53 400,24 420,54 470,55 510,50 552,54" fill="none" stroke="#be123c" stroke-width="1.75" stroke-linejoin="round"/></g>
+</svg>
