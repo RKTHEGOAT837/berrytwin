@@ -21,7 +21,8 @@ export const advName = (devId: string) => "BerryTwin-" + devId.substring(8).toUp
 let manager: BleManager | null = null;
 const mgr = () => (manager ??= new BleManager());
 
-export class BleError extends Error { constructor(public code: "off" | "perm" | "none" | "fail", msg?: string) { super(msg || code); } }
+/** `code` picks the message the screen shows in the driver's language (Status → bleMsg). */
+export class BleError extends Error { constructor(public code: "off" | "perm" | "none" | "fail" | "timeout" | "gone", msg?: string) { super(msg || code); } }
 
 async function permissions() {
   if (Platform.OS !== "android") return;
@@ -90,15 +91,15 @@ export class Berry {
     let j: any; try { j = JSON.parse(s); } catch { return; }
     if (j.cmd === "rows") { this.onRows && this.onRows(j.rows || []); return; }
     const w = this.q.find(x => x.cmd === j.cmd || (x.cmd === null && j.id));
-    if (w) { this.q.splice(this.q.indexOf(w), 1); j.ok === false ? w.rej(new Error(j.error || "Berry said no")) : w.res(j); }
+    if (w) { this.q.splice(this.q.indexOf(w), 1); j.ok === false ? w.rej(new BleError("fail", j.error || "Berry said no")) : w.res(j); }
   }
 
   cmd(obj: Record<string, any>, expect: string | null = obj.cmd, timeout = 15000): Promise<any> {
     return new Promise((res, rej) => {
-      if (!this.device) { rej(new Error("Not connected")); return; }
+      if (!this.device) { rej(new BleError("gone", "Not connected")); return; }
       const w: Waiter = { cmd: expect, res, rej };
       this.q.push(w);
-      setTimeout(() => { const i = this.q.indexOf(w); if (i >= 0) { this.q.splice(i, 1); rej(new Error("The berry did not answer")); } }, timeout);
+      setTimeout(() => { const i = this.q.indexOf(w); if (i >= 0) { this.q.splice(i, 1); rej(new BleError("timeout", "The berry did not answer")); } }, timeout);
       this.device.writeCharacteristicWithResponseForService(UUID.svc, UUID.cmd, Buffer.from(JSON.stringify(obj), "utf8").toString("base64"))
         .catch(e => { const i = this.q.indexOf(w); if (i >= 0) this.q.splice(i, 1); rej(e); });
     });
@@ -126,7 +127,7 @@ export class Berry {
   private cleanup() {
     this.device = null;
     this.subs.splice(0).forEach(s => { try { s.remove(); } catch {} });
-    this.q.splice(0).forEach(w => w.rej(new Error("Disconnected")));
+    this.q.splice(0).forEach(w => w.rej(new BleError("gone", "Disconnected")));
   }
 }
 

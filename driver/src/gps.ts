@@ -8,6 +8,7 @@ import * as TaskManager from "expo-task-manager";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { call, getToken, isTripOver } from "./api";
+import { savedLang, tr } from "./i18n";
 
 export const GPS_TASK = "berrytwin-driver-gps";
 export const SEND_EVERY_MS = 60_000;
@@ -72,14 +73,15 @@ export async function startTracking(): Promise<GpsPerm> {
   await AsyncStorage.multiSet([[K.active, "1"]]);
   await AsyncStorage.removeItem(K.ended);
   if (!(await Location.hasStartedLocationUpdatesAsync(GPS_TASK).catch(() => false))) {
+    const lang = await savedLang();
     await Location.startLocationUpdatesAsync(GPS_TASK, {
       accuracy: Location.Accuracy.High, timeInterval: 10_000, distanceInterval: 20,
       deferredUpdatesInterval: 30_000,
       pausesUpdatesAutomatically: false, activityType: Location.ActivityType.AutomotiveNavigation,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
-        notificationTitle: "BerryTwin is recording the trip",
-        notificationBody: "Keep the hotspot ON. The route is sent every minute.",
+        notificationTitle: tr(lang, "notifTitle"),
+        notificationBody: tr(lang, "notifBody"),
         notificationColor: "#c8102e", killServiceOnDestroy: false
       }
     });

@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { Palette, R, RB, hhmm, useC, useStyles } from "../theme";
-import { LANGS, QUICK_KEY, useT } from "../i18n";
+import { QUICK_KEY, langLabel, textDir, useT } from "../i18n";
 import { Icon } from "../ui";
 import { ApiError, Msg, QUICK_IDS, QuickId, getMessages, isTripOver, sendMessage } from "../api";
 import { announce, asLang, msgText, speak, stopSpeaking, useReadAloud, useVoiceHint } from "../speech";
@@ -24,7 +24,7 @@ export default function Messages({ visible, onClose, ownerName, onTripOver }: {
 }
 
 function Thread({ onClose, ownerName, onTripOver }: { onClose: () => void; ownerName: string; onTripOver: () => void }) {
-  const { t, lang } = useT();
+  const { t, lang, dirStyle, rtl } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
@@ -85,7 +85,7 @@ function Thread({ onClose, ownerName, onTripOver }: { onClose: () => void; owner
       merge([j.message], false);
     } catch (e) {
       fail(e);
-      if (!isTripOver(e)) setErr(e instanceof ApiError && !e.offline && e.status !== 0 ? e.message : t("sendFail"));
+      if (!isTripOver(e)) setErr(e instanceof ApiError && e.status === 429 ? t("tooMany") : t("sendFail"));
     } finally { setBusy(null); }
   };
 
@@ -95,42 +95,40 @@ function Thread({ onClose, ownerName, onTripOver }: { onClose: () => void; owner
     speak(msgText(m, o), o || m.from === "driver" ? asLang(m.lang, lang) : lang, { interrupt: true });
   };
 
-  const langLabel = (l: string) => LANGS.find(x => x.id === l)?.label || l;
-
   return (
     <SafeAreaView style={s.wrap}>
       <View style={s.head}>
         <Pressable onPress={onClose} style={s.round} accessibilityRole="button" accessibilityLabel={t("back")}><Icon name="arrow-left" size={22} color={C.text} /></Pressable>
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={s.title}>{t("messages")}</Text>
-          <Text style={s.sub} numberOfLines={1}>{ownerName ? `${t("owner")} · ${ownerName}` : t("owner")}</Text>
+          <Text style={[s.title, dirStyle]}>{t("messages")}</Text>
+          <Text style={[s.sub, dirStyle]} numberOfLines={1}>{ownerName ? `${t("owner")} · ${ownerName}` : t("owner")}</Text>
         </View>
         <Icon name="volume" size={20} color={aloud ? C.ok : C.faint} />
         <Switch value={aloud} onValueChange={setAloud} accessibilityLabel={t("readAloud")} style={{ marginLeft: 6 }}
           trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
       </View>
-      <Text style={s.aloudT}>{t("readAloud")}</Text>
+      <Text style={[s.aloudT, rtl && { writingDirection: "rtl" as const }]}>{t("readAloud")}</Text>
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView ref={scroll} contentContainerStyle={s.list} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
           {hint ? (
             <View style={s.hint}>
               <Icon name="info" size={20} color={C.info} />
-              <Text style={s.hintT}>{t("noVoice", { lang: langLabel(hint) })}</Text>
+              <Text style={[s.hintT, dirStyle]}>{t("noVoice", { lang: langLabel(hint) })}</Text>
               <Pressable onPress={dismissHint} style={s.hintX} accessibilityRole="button" accessibilityLabel={t("close")}><Icon name="x" size={18} color={C.info} /></Pressable>
             </View>) : null}
-          {offline ? <View style={s.off}><Icon name="wifi-off" size={18} color={C.warn} /><Text style={s.offT}>{t("noNet")}</Text></View> : null}
-          {msgs && !msgs.length ? <Text style={s.empty}>{t("noMessages")}</Text> : null}
+          {offline ? <View style={s.off}><Icon name="wifi-off" size={18} color={C.warn} /><Text style={[s.offT, dirStyle]}>{t("noNet")}</Text></View> : null}
+          {msgs && !msgs.length ? <Text style={[s.empty, rtl && { writingDirection: "rtl" as const }]}>{t("noMessages")}</Text> : null}
           {(msgs || []).map(m => {
             const mine = m.from === "driver";
             const o = !!orig[m.id];
             return (
               <View key={m.id} style={[s.bubbleRow, mine ? { justifyContent: "flex-end" } : null]}>
                 <View style={[s.bubble, mine ? s.mine : s.theirs]}>
-                  <Text style={[s.msgT, mine && { color: "#fff" }]}>{msgText(m, o)}</Text>
+                  <Text style={[s.msgT, mine && { color: "#fff" }, textDir(msgText(m, o))]}>{msgText(m, o)}</Text>
                   {!mine && m.translated ? (
                     <Pressable onPress={() => setOrig(x => ({ ...x, [m.id]: !o }))} hitSlop={8}>
-                      <Text style={s.tr}>{t("translatedTag")} · <Text style={s.trLink}>{o ? t("showTranslated") : t("showOriginal")}</Text></Text>
+                      <Text style={[s.tr, dirStyle]}>{t("translatedTag")} · <Text style={s.trLink}>{o ? t("showTranslated") : t("showOriginal")}</Text></Text>
                     </Pressable>) : null}
                   <View style={s.meta}>
                     <Pressable onPress={() => replay(m)} style={s.speak} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("listen")}>
@@ -158,16 +156,16 @@ function Thread({ onClose, ownerName, onTripOver }: { onClose: () => void; owner
               </Pressable>
             ))}
           </ScrollView>
-          {err ? <Text style={s.err}>{err}</Text> : null}
+          {err ? <Text style={[s.err, dirStyle]}>{err}</Text> : null}
           <View style={s.inputRow}>
-            <TextInput value={text} onChangeText={setText} placeholder={t("typeMsg")} placeholderTextColor={C.faint} style={s.input}
+            <TextInput value={text} onChangeText={setText} placeholder={t("typeMsg")} placeholderTextColor={C.faint} style={[s.input, rtl || textDir(text).writingDirection ? { textAlign: "right" as const, writingDirection: "rtl" as const } : null]}
               multiline maxLength={500} />
             <Pressable onPress={() => send(text)} disabled={!text.trim() || !!busy} accessibilityRole="button" accessibilityLabel={t("send")}
               style={({ pressed }) => [s.sendB, { backgroundColor: pressed ? C.dark : C.berry, opacity: !text.trim() || busy ? 0.45 : 1 }]}>
               <Icon name="send" size={22} color="#fff" width={2} />
             </Pressable>
           </View>
-          <View style={s.micRow}><Icon name="mic" size={14} color={C.faint} /><Text style={s.micT}>{t("micHint")}</Text></View>
+          <View style={s.micRow}><Icon name="mic" size={14} color={C.faint} /><Text style={[s.micT, dirStyle]}>{t("micHint")}</Text></View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

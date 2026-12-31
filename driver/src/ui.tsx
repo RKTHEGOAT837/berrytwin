@@ -1,5 +1,5 @@
-import React from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { Palette, R, RB, shadow, useC, useStyles } from "./theme";
 import { LANGS, useT } from "./i18n";
 import { Icon, IconName } from "./Icon";
@@ -56,24 +56,50 @@ export function Pill({ label, tone = "neutral", style }: { label: string; tone?:
   );
 }
 
-/** Language switch as a segmented control with a globe icon. */
-export function LangChips() {
-  const { lang, setLang } = useT();
+/** Language picker: a button with the current language's native name; tap → a list of all
+    13 languages in their own script, the current one ticked. `compact` = header-sized. */
+export function LangPicker({ compact, style }: { compact?: boolean; style?: ViewStyle }) {
+  const { lang, setLang, t } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
+  const [open, setOpen] = useState(false);
+  const cur = LANGS.find(l => l.id === lang) || LANGS[0];
   return (
-    <View style={s.langRow}>
-      <Icon name="globe" size={20} color={C.muted} />
-      <View style={s.seg}>
-        {LANGS.map(l => (
-          <Pressable key={l.id} onPress={() => setLang(l.id)} style={[s.segB, lang === l.id && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: lang === l.id }}>
-            <Text style={[s.segT, lang === l.id && { color: C.ink }]}>{l.label}</Text>
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${t("language")}: ${cur.label}`}
+        style={({ pressed }) => [compact ? s.lpCompact : s.lpBtn, pressed && { backgroundColor: C.line2 }, style]}>
+        <Icon name="globe" size={20} color={C.muted} />
+        <Text style={[s.lpT, compact && { fontSize: 16 }]} numberOfLines={1}>{cur.label}</Text>
+        <Icon name="chevron-down" size={18} color={C.faint} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={s.lpShade} onPress={() => setOpen(false)} accessibilityLabel={t("close")}>
+          <Pressable style={s.lpSheet} onPress={() => {}}>
+            <View style={s.lpHead}>
+              <Icon name="globe" size={20} color={C.text} />
+              <Text style={s.lpH}>{t("chooseLang")}</Text>
+              <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("close")}><Icon name="x" size={20} color={C.text} /></Pressable>
+            </View>
+            <ScrollView>
+              {LANGS.map(l => {
+                const on = l.id === lang;
+                return (
+                  <Pressable key={l.id} onPress={() => { setLang(l.id); setOpen(false); }} accessibilityRole="button" accessibilityState={{ selected: on }}
+                    style={({ pressed }) => [s.lpRow, on && { backgroundColor: C.soft }, pressed && { backgroundColor: C.line2 }]}>
+                    <Text style={[s.lpName, on && { color: C.berry }, l.rtl && { writingDirection: "rtl" }]}>{l.label}</Text>
+                    {on ? <Icon name="check" size={22} color={C.berry} width={2.2} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </Pressable>
-        ))}
-      </View>
-    </View>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
+/** Kept for old call sites: now the picker. */
+export const LangChips = () => <View style={{ alignItems: "center" }}><LangPicker /></View>;
 
 const makeStyles = (C: Palette) => StyleSheet.create({
   btn: { minHeight: 52, borderRadius: RB, paddingHorizontal: 18, alignItems: "center", justifyContent: "center", marginVertical: 6 },
@@ -88,9 +114,13 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", borderRadius: 99, borderWidth: 1, paddingVertical: 5, paddingHorizontal: 11 },
   pillDot: { width: 6, height: 6, borderRadius: 3, marginRight: 7 },
   pillT: { fontSize: 15, fontWeight: "600" },
-  langRow: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  seg: { flexDirection: "row", backgroundColor: C.line2, borderRadius: RB + 2, padding: 3, marginLeft: 10, borderWidth: 1, borderColor: C.line },
-  segB: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: RB, minHeight: 40, justifyContent: "center" },
-  segOn: { backgroundColor: C.isDark ? C.line : C.card, ...shadow },
-  segT: { fontSize: 15, fontWeight: "600", color: C.muted }
+  lpBtn: { flexDirection: "row", alignItems: "center", alignSelf: "center", minHeight: 48, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, gap: 8 },
+  lpCompact: { flexDirection: "row", alignItems: "center", height: 48, maxWidth: 150, paddingHorizontal: 12, borderRadius: 24, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, gap: 6 },
+  lpT: { fontSize: 17, fontWeight: "600", color: C.ink, flexShrink: 1 },
+  lpShade: { flex: 1, backgroundColor: "rgba(15,23,42,0.5)", justifyContent: "center", padding: 24 },
+  lpSheet: { backgroundColor: C.card, borderRadius: R, maxHeight: "85%", overflow: "hidden", borderWidth: 1, borderColor: C.line },
+  lpHead: { flexDirection: "row", alignItems: "center", padding: 16, borderBottomWidth: 1, borderColor: C.line, gap: 10 },
+  lpH: { flex: 1, fontSize: 18, fontWeight: "700", color: C.ink },
+  lpRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 54, paddingHorizontal: 20, borderBottomWidth: 1, borderColor: C.line2 },
+  lpName: { fontSize: 20, color: C.ink }
 });

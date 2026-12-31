@@ -18,11 +18,11 @@ const errs = [];
 // iPhone driver
 const ip = await br.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", viewport: { width: 390, height: 844 }, geolocation: { latitude: 17.9, longitude: 73.7 }, permissions: ["geolocation"] });
 const d = await ip.newPage(); d.on("pageerror", e => errs.push("driver: " + e));
-await d.addInitScript(() => { localStorage.setItem("btd.skip", "true"); window.__said = []; window.speechSynthesis && (speechSynthesis.speak = u => window.__said.push(u.text + "|" + u.lang)); });
+await d.addInitScript(() => { localStorage.setItem("btd.skip", "true"); localStorage.setItem("btd.walked", "true"); window.__said = []; window.speechSynthesis && (speechSynthesis.speak = u => window.__said.push(u.text + "|" + u.lang)); });
 await d.goto("http://localhost:8888/iphone/driver/?code=" + dc);
 await d.fill("#nm", "Suresh"); await d.selectOption("#lg", "hi");
 await d.click("#go"); await d.waitForTimeout(800);
-ok((await d.textContent("#err")).includes("mobile number"), "phone number is required");
+ok((await d.textContent("#err")).includes("मोबाइल नंबर"), "phone number is required (error shown in Hindi)");
 await d.fill("#ph", "98765 43210"); await d.click("#go"); await d.waitForTimeout(1500);
 const live = await call(`/trips/${trip.id}/live`, null, s);
 ok(live.driver?.phone === "98765 43210" && live.driver.lang === "hi", "owner sees the phone and Hindi");

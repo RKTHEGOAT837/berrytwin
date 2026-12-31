@@ -5,11 +5,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Palette, R, RB, useC, useStyles } from "../theme";
 import { useT } from "../i18n";
-import { Btn, Icon } from "../ui";
+import { Btn, Icon, LangPicker } from "../ui";
 import { ApiError, join, phoneOk } from "../api";
 
 export default function Join({ onJoined, onHelp, notice }: { onJoined: () => void; onHelp: () => void; notice?: string }) {
-  const { t, lang } = useT();
+  const { t, lang, dirStyle } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   const [code, setCode] = useState("");
@@ -30,7 +30,7 @@ export default function Join({ onJoined, onHelp, notice }: { onJoined: () => voi
       await join(code, name.trim(), phone.trim(), lang);
       onJoined();
     } catch (e: any) {
-      setErr(e instanceof ApiError && e.offline ? t("noNet") : e?.message || t("err"));
+      setErr(e instanceof ApiError ? (e.offline ? t("noNet") : e.status === 404 ? t("codeNotFound") : e.status === 429 ? t("tooMany") : t("err")) : t("err"));
     } finally { setBusy(false); }
   };
 
@@ -40,21 +40,22 @@ export default function Join({ onJoined, onHelp, notice }: { onJoined: () => voi
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           <View style={s.top}>
             <Image source={require("../../assets/icon.png")} style={s.logo} />
-            <Text style={s.brand}>{t("appName")}</Text>
+            <Text style={[s.brand, dirStyle]} numberOfLines={1}>{t("appName")}</Text>
             <Pressable onPress={onHelp} style={s.help} accessibilityRole="button" accessibilityLabel={t("help")}><Icon name="help" size={24} color={C.text} /></Pressable>
           </View>
-          {notice ? <View style={s.notice}><Icon name="check-circle" size={22} color={C.ok} /><Text style={s.noticeT}>{notice}</Text></View> : null}
-          <Text style={s.h}>{t("joinTitle")}</Text>
-          <Text style={s.p}>{t("joinHelp")}</Text>
-          <Text style={s.label}>{t("code")}</Text>
+          {notice ? <View style={s.notice}><Icon name="check-circle" size={22} color={C.ok} /><Text style={[s.noticeT, dirStyle]}>{notice}</Text></View> : null}
+          <LangPicker style={{ alignSelf: "flex-start", marginBottom: 20 }} />
+          <Text style={[s.h, dirStyle]}>{t("joinTitle")}</Text>
+          <Text style={[s.p, dirStyle]}>{t("joinHelp")}</Text>
+          <Text style={[s.label, dirStyle]}>{t("code")}</Text>
           <TextInput value={code} onChangeText={v => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
             autoCapitalize="characters" autoCorrect={false} autoComplete="off" maxLength={6} placeholder="K7P2QX" placeholderTextColor={C.isDark ? C.faint : "#cbd5e1"}
             style={s.code} returnKeyType="next" textContentType="oneTimeCode" />
-          <Text style={s.label}>{t("yourName")}</Text>
-          <TextInput value={name} onChangeText={setName} style={s.input} maxLength={60} autoComplete="name" />
-          <Text style={s.label}>{t("yourPhone")}</Text>
+          <Text style={[s.label, dirStyle]}>{t("yourName")}</Text>
+          <TextInput value={name} onChangeText={setName} style={[s.input, dirStyle]} maxLength={60} autoComplete="name" />
+          <Text style={[s.label, dirStyle]}>{t("yourPhone")}</Text>
           <TextInput value={phone} onChangeText={v => setPhone(v.replace(/[^0-9+ ]/g, ""))} style={s.input} keyboardType="phone-pad" maxLength={20} autoComplete="tel" />
-          {err ? <View style={s.err}><Icon name="alert-triangle" size={20} color={C.bad} /><Text style={s.errT}>{err}</Text></View> : null}
+          {err ? <View style={s.err}><Icon name="alert-triangle" size={20} color={C.bad} /><Text style={[s.errT, dirStyle]}>{err}</Text></View> : null}
           <Btn big title={busy ? t("joining") : t("join")} busy={busy} disabled={code.length !== 6} onPress={go} style={{ marginTop: 18 }} />
         </ScrollView>
       </KeyboardAvoidingView>

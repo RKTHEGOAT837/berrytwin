@@ -16,28 +16,37 @@ import Walkthrough from "./Walkthrough";
 import { Palette, useC, useStyles } from "./theme";
 import VideoScreen from "./VideoScreen";
 import { Icon } from "./Icon";
+import { I18n, isLang, Lang, LANG_KEY, makeCtx, phoneLang, tr } from "./i18n";
+import LangPicker from "./LangPicker";
 
 const BASE: string = (Constants.expoConfig?.extra as any)?.base || "https://berrytwin.netlify.app";
-const VERSION: string = Constants.expoConfig?.version || "2.1.1";
+const VERSION: string = Constants.expoConfig?.version || "2.3.0";
 const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
 const REFRESH_MS = 8 * 60 * 1000;               // same 8-minute cadence as the berries and the web app
 const SEEN_KEY = "bt.walkthrough.v1";
 
-async function checkOta(manual = false): Promise<string> {
-  if (!Updates.isEnabled || __DEV__) return "Over-the-air updates are not set up in this build.";
+async function checkOta(manual = false, lang: Lang = "en"): Promise<string> {
+  if (!Updates.isEnabled || __DEV__) return tr(lang, "otaOff");
   try {
     const r = await Updates.checkForUpdateAsync();
-    if (!r.isAvailable) return "You have the latest version.";
+    if (!r.isAvailable) return tr(lang, "otaLatest");
     await Updates.fetchUpdateAsync();
     await Updates.reloadAsync();
-    return "Restarting…";
-  } catch (e: any) { return (manual ? "Could not check for updates: " : "") + String(e?.message || e).slice(0, 100); }
+    return tr(lang, "otaRestart");
+  } catch (e: any) { return (manual ? tr(lang, "otaFail") : "") + String(e?.message || e).slice(0, 100); }
 }
 
 /* Runs in the page before it loads. Tells the web app it is inside the owner app and, on
    Android, reports whether the page is scrolled to the top so pull-to-refresh only starts
-   there (the web app scrolls inside elements as well as the window). */
-const inject = (scheme: "light" | "dark") => `window.__btNativeInfo = ${JSON.stringify({ platform: PLATFORM, version: VERSION, apiBase: "", app: "owner", colorScheme: scheme })};
+   there (the web app scrolls inside elements as well as the window).
+   Language: writes the app's language to localStorage "bt-lang" (the website reads it) before
+   the page's scripts run, and reports back when the website's own picker changes it. */
+const inject = (scheme: "light" | "dark", lang: Lang) => `window.__btNativeInfo = ${JSON.stringify({ platform: PLATFORM, version: VERSION, apiBase: "", app: "owner", colorScheme: scheme, lang })};
+try { localStorage.setItem("bt-lang", ${JSON.stringify(lang)}); } catch (_) {}
+(function(){ try { var set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(k, v){ set.apply(this, arguments);
+    if (k === "bt-lang" && this === window.localStorage) { try { window.ReactNativeWebView.postMessage(JSON.stringify({type:"__lang", lang: String(v)})); } catch (_) {} } };
+} catch (_) {} })();
 (function(){ var last = null;
   function report(e){ var t = e && e.target && e.target !== document ? e.target : null;
     var top = (document.scrollingElement ? document.scrollingElement.scrollTop : window.scrollY) <= 0 && (!t || !t.scrollTop || t.scrollTop <= 0);
@@ -61,8 +70,26 @@ export default function App() {
   const [atTop, setAtTop] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const loadedAt = useRef(Date.now());
+  const [lang, setLangState] = useState<Lang | null>(null);      // null = still reading "bt-lang"
+  const langRef = useRef<Lang>("en");
+  const webReady = useRef(false);                                // the WebView has loaded a page
 
   useEffect(() => { AsyncStorage.getItem(SEEN_KEY).then(v => setSeen(v === "1")).catch(() => setSeen(false)); }, []);
+  useEffect(() => {
+    AsyncStorage.getItem(LANG_KEY).then(v => isLang(v) ? v : phoneLang()).catch(() => phoneLang())
+      .then(l => { langRef.current = l; setLangState(l); });
+  }, []);
+  /* Picked in the app: save it and hand it to the website (reload so every web screen redraws). */
+  const setLang = useCallback((l: Lang) => {
+    if (l === langRef.current) return;
+    langRef.current = l; setLangState(l); AsyncStorage.setItem(LANG_KEY, l).catch(() => {});
+    if (webReady.current) web.current?.injectJavaScript(`try { localStorage.setItem("bt-lang", ${JSON.stringify(l)}); } catch (_) {} location.reload(); true;`);
+  }, []);
+  /* Picked on the website: just remember it (the page has already switched). */
+  const fromWeb = useCallback((l: unknown) => {
+    if (!isLang(l) || l === langRef.current) return;
+    langRef.current = l; setLangState(l); AsyncStorage.setItem(LANG_KEY, l).catch(() => {});
+  }, []);
   const finishGuide = useCallback(() => { AsyncStorage.setItem(SEEN_KEY, "1").catch(() => {}); setSeen(true); setGuide(false); }, []);
 
   const push = useCallback((msg: any) => {
@@ -95,6 +122,7 @@ export default function App() {
     let msg: any; try { msg = JSON.parse(e.nativeEvent.data); } catch { return; }
     switch (msg.type) {
       case "__top": setAtTop(!!msg.top); break;
+      case "__lang": fromWeb(msg.lang); break;
       case "walkthrough": setGuide(true); break;
       case "video": setVideo(true); break;
       case "ble":
@@ -103,52 +131,56 @@ export default function App() {
         break;
       case "track":   // secondary: the Driver app normally records GPS
         try { const how = await startTracking(msg.tripId, msg.session, msg.apiBase || BASE);
-          if (how !== "background") push({ event: "toast", text: "Location is only allowed while the app is open." }); }
+          if (how !== "background") push({ event: "toast", text: tr(langRef.current, "locOpen") }); }
         catch (err: any) { web.current?.injectJavaScript(`alert(${JSON.stringify(String(err?.message || err))}); true;`); }
         break;
       case "trackStop": await stopTracking().catch(() => {}); break;
       case "session": msg.session ? await SecureStore.setItemAsync("session", msg.session) : await SecureStore.deleteItemAsync("session"); break;
-      case "checkUpdates": { const m = await checkOta(true); web.current?.injectJavaScript(`console.log(${JSON.stringify(m)}); true;`); break; }
+      case "checkUpdates": { const m = await checkOta(true, langRef.current); web.current?.injectJavaScript(`console.log(${JSON.stringify(m)}); true;`); break; }
       case "update": Linking.openURL(msg.info?.url || BASE + "/download/"); break;   // store / APK update (new native code)
     }
   };
 
-  if (seen === null) return <View style={s.center}><StatusBar barStyle={bar} backgroundColor={C.bg} /><ActivityIndicator color={C.berry} size="large" /></View>;
+  if (seen === null || lang === null) return <View style={s.center}><StatusBar barStyle={bar} backgroundColor={C.bg} /><ActivityIndicator color={C.berry} size="large" /></View>;
+  const i18n = makeCtx(lang, setLang);
+  const t = i18n.t, rtl = i18n.rtl;
   const videoModal = (
     <Modal visible={video} animationType="slide" onRequestClose={() => setVideo(false)} supportedOrientations={["portrait", "landscape"]}>
-      <VideoScreen base={BASE} onClose={() => setVideo(false)} />
+      <I18n.Provider value={i18n}><VideoScreen base={BASE} onClose={() => setVideo(false)} /></I18n.Provider>
     </Modal>
   );
-  // First run: the walkthrough comes before the web app loads.
-  if (!seen) return (<>
+  // First run: the walkthrough (with the language picker) comes before the web app loads.
+  if (!seen) return (<I18n.Provider value={i18n}>
     <StatusBar barStyle={bar} backgroundColor={C.bg} />
     <Walkthrough onDone={finishGuide} onVideo={() => setVideo(true)} />
     {videoModal}
-  </>);
+  </I18n.Provider>);
 
-  if (failed) return (
-    <SafeAreaView style={s.center}><StatusBar barStyle={bar} backgroundColor={C.bg} /><View style={s.ring}><Icon name="wifi-off" size={36} color={C.muted} /></View><Text style={s.h}>You're offline</Text>
-      <Text style={s.p}>Your berries keep logging on their own and sync later.</Text>
-      <Pressable style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.dark }]} onPress={() => { setFailed(false); }}><View style={s.btnRow}><Icon name="refresh" size={18} color="#fff" /><Text style={[s.btnT, { marginLeft: 8 }]}>Try again</Text></View></Pressable>
-      <Pressable style={[s.btn, s.btnGhost]} onPress={() => setVideo(true)}><View style={s.btnRow}><Icon name="play" size={18} color={C.ink} /><Text style={[s.btnT, { color: C.ink, marginLeft: 8 }]}>Setup video</Text></View></Pressable>
+  if (failed) return (<I18n.Provider value={i18n}>
+    <SafeAreaView style={s.center}><StatusBar barStyle={bar} backgroundColor={C.bg} /><View style={s.ring}><Icon name="wifi-off" size={36} color={C.muted} /></View><Text style={[s.h, rtl]}>{t("offline")}</Text>
+      <Text style={[s.p, rtl && { writingDirection: "rtl" }]}>{t("offlineP")}</Text>
+      <Pressable style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.dark }]} onPress={() => { webReady.current = false; setFailed(false); }}><View style={s.btnRow}><Icon name="refresh" size={18} color="#fff" /><Text style={[s.btnT, { marginLeft: 8 }]}>{t("tryAgain")}</Text></View></Pressable>
+      <Pressable style={[s.btn, s.btnGhost]} onPress={() => setVideo(true)}><View style={s.btnRow}><Icon name="play" size={18} color={C.ink} /><Text style={[s.btnT, { color: C.ink, marginLeft: 8 }]}>{t("setupVideo")}</Text></View></Pressable>
+      <View style={{ marginTop: 22, alignItems: "center" }}><LangPicker /></View>
       {videoModal}
     </SafeAreaView>
-  );
+  </I18n.Provider>);
 
   const webview = (
-    <WebView ref={web} source={{ uri: BASE + "/application/" }} injectedJavaScriptBeforeContentLoaded={inject(scheme)}
+    <WebView ref={web} source={{ uri: BASE + "/application/" }} injectedJavaScriptBeforeContentLoaded={inject(scheme, lang)}
       style={{ flex: 1, backgroundColor: C.bg }} containerStyle={{ backgroundColor: C.bg }}
       forceDarkOn={false} /* Android: never darken the page algorithmically; the site has its own dark theme */
       onMessage={onMessage} javaScriptEnabled domStorageEnabled geolocationEnabled nestedScrollEnabled
       pullToRefreshEnabled /* iOS; Android uses the RefreshControl below */
       startInLoadingState renderLoading={() => <View style={s.center}><ActivityIndicator color={C.berry} size="large" /></View>}
-      onLoadEnd={() => { setRefreshing(false); loadedAt.current = Date.now(); }}
+      onLoadEnd={() => { setRefreshing(false); loadedAt.current = Date.now(); webReady.current = true; }}
       onError={() => setFailed(true)} onNavigationStateChange={n => setCanBack(n.canGoBack)}
       setSupportMultipleWindows={false} allowsBackForwardNavigationGestures
       onShouldStartLoadWithRequest={r => { if (r.url.startsWith(BASE) || r.url.startsWith("about:")) return true; Linking.openURL(r.url); return false; }}
       applicationNameForUserAgent={`BerryTwin/${VERSION} (${PLATFORM}; owner)`} />
   );
   return (
+    <I18n.Provider value={i18n}>
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar barStyle={bar} backgroundColor={C.bg} />
       {Platform.OS === "android" ? (
@@ -157,14 +189,15 @@ export default function App() {
           {webview}
         </ScrollView>
       ) : webview}
-      <Pressable style={s.help} onPress={() => setGuide(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="How to use BerryTwin">
+      <Pressable style={s.help} onPress={() => setGuide(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("helpA11y")}>
         <Icon name="help" size={20} color={C.text} />
       </Pressable>
       <Modal visible={guide} animationType="slide" onRequestClose={() => setGuide(false)}>
-        <Walkthrough onDone={finishGuide} onVideo={() => { setGuide(false); setVideo(true); }} />
+        <I18n.Provider value={i18n}><Walkthrough onDone={finishGuide} onVideo={() => { setGuide(false); setVideo(true); }} /></I18n.Provider>
       </Modal>
       {videoModal}
     </SafeAreaView>
+    </I18n.Provider>
   );
 }
 const makeStyles = (C: Palette) => StyleSheet.create({

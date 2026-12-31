@@ -19,13 +19,8 @@ type Phase = "loading" | "walkthrough" | "join" | "status";
 /* Tells the driver when a newer Driver app is published (Admin → App releases / releases.json),
    and opens the APK download. Checked at start and every 6 hours while the app is open. */
 const VERSION = Constants.expoConfig?.version || "0.0.0";
-const UPD: Record<string, [string, string]> = {
-  en: ["New version {v} of the app", "Tap to download and install it"],
-  hi: ["ऐप का नया वर्शन {v} आया है", "डाउनलोड करके इंस्टॉल करने के लिए दबाएँ"],
-  gu: ["એપનું નવું વર્ઝન {v} આવ્યું છે", "ડાઉનલોડ કરી ઇન્સ્ટોલ કરવા દબાવો"]
-};
 function UpdateBanner() {
-  const { lang } = useT() as any;
+  const { t, dirStyle } = useT();
   const C = useC();
   const ins = useSafeAreaInsets();
   const [u, setU] = useState<{ v: string; url: string; required: boolean } | null>(null);
@@ -40,11 +35,10 @@ function UpdateBanner() {
     check(); const h = setInterval(check, 6 * 3600 * 1000); return () => clearInterval(h);
   }, []);
   if (!u) return null;
-  const [a, b] = UPD[lang] || UPD.en;
   return (
     <Pressable onPress={() => Linking.openURL(u.url)} style={{ backgroundColor: C.berry, paddingTop: ins.top + 10, paddingBottom: 10, paddingHorizontal: 16 }}>
-      <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>{a.replace("{v}", u.v)}</Text>
-      <Text style={{ color: "#fff", fontSize: 14, opacity: .9 }}>{b}</Text>
+      <Text style={[{ color: "#fff", fontSize: 16, fontWeight: "700" }, dirStyle]}>{t("updTitle", { v: u.v })}</Text>
+      <Text style={[{ color: "#fff", fontSize: 14, opacity: .9 }, dirStyle]}>{t("updBody")}</Text>
     </Pressable>
   );
 }

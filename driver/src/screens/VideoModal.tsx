@@ -9,7 +9,7 @@ import { useT } from "../i18n";
 import { Btn } from "../ui";
 
 export default function VideoModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { t } = useT();
+  const { t, dirText } = useT();
   const C = useC();
   const [loading, setLoading] = useState(true);
   const asked = useRef(false);
@@ -23,7 +23,7 @@ export default function VideoModal({ visible, onClose }: { visible: boolean; onC
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} onShow={() => { asked.current = false; setLoading(true); }}>
       <SafeAreaView style={s.wrap}>
-        <Text style={s.h}>{t("videoTitle")}</Text>
+        <Text style={[s.h, dirText]}>{t("videoTitle")}</Text>
         <View style={s.player}>
           {visible && (
             <Video source={{ uri: VIDEO_URL }} posterSource={{ uri: POSTER_URL }} usePoster

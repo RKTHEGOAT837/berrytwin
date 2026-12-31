@@ -5,8 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { Palette, R, RB, hhmm, toMs, useC, useStyles } from "../theme";
-import { LANGS, useT } from "../i18n";
-import { Btn, Card, Dot, Icon, IconName, Pill } from "../ui";
+import { langLabel, useT } from "../i18n";
+import { Btn, Card, Dot, Icon, IconName, LangPicker, Pill } from "../ui";
 import { ApiError, Dev, Msg, TripResp, bleHeartbeat, cachedTrip, fetchTrip, getMessages, isTripOver, leave, phoneOk, updateProfile, uploadRows } from "../api";
 import { announce, msgText, useReadAloud, useVoiceHint } from "../speech";
 import Messages from "./Messages";
@@ -21,7 +21,7 @@ const KEEP_AWAKE_KEY = "btd.keepAwake";
 type Gps = Awaited<ReturnType<typeof gpsStatus>>;
 
 export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "left") => void; onHelp: () => void }) {
-  const { t, lang, setLang } = useT();
+  const { t, lang, dirStyle, dirText } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   const [data, setData] = useState<TripResp | null>(null);
@@ -149,6 +149,13 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
       { cancelable: true, onDismiss: () => res(null) });
   });
 
+  /** Bluetooth errors in the driver's language. */
+  const bleMsg = (e: unknown) => {
+    if (!(e instanceof BleError)) return t("err");
+    return e.code === "off" ? t("btOff") : e.code === "perm" ? t("btPerm") : e.code === "none" ? t("noBerryFound")
+      : e.code === "timeout" ? t("bleNoAnswer") : e.code === "gone" ? t("bleLost") : t("bleFail");
+  };
+
   const connect = async (dev?: Dev) => {
     setBMsg(""); setBBusy(dev?.id || "*");
     try {
@@ -173,7 +180,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
       setBInfo({ ...info }); setBName(chosen.name); setBMsg("");
     } catch (e: any) {
       berry.current = null;
-      setBMsg(e instanceof BleError ? (e.code === "off" ? t("btOff") : e.code === "perm" ? t("btPerm") : e.code === "none" ? t("noBerryFound") : e.message) : e?.message || t("err"));
+      setBMsg(bleMsg(e));
     } finally { setBBusy(null); }
   };
 
@@ -195,7 +202,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
       load();
     } catch (e: any) {
       if (isTripOver(e)) { finish("done"); return; }
-      setBMsg(e instanceof ApiError && e.offline ? t("sendFailNet") : e?.message || t("err"));
+      setBMsg(e instanceof ApiError ? (e.offline ? t("sendFailNet") : t("err")) : bleMsg(e));
     } finally { setSending(null); }
   };
 
@@ -207,8 +214,6 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
       finish("left");
     } }
   ]);
-
-  const cycleLang = () => { const i = LANGS.findIndex(l => l.id === lang); setLang(LANGS[(i + 1) % LANGS.length].id); };
 
   const ago = (ms: number | null) => {
     if (!ms) return t("offline");
@@ -230,7 +235,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
     const lost = bInfo.link === "lost" || bInfo.link === "never" || dev?.link === "lost";
     return (
       <View style={s.ble}>
-        <View style={s.row}><Icon name="bluetooth" size={20} color={C.info} /><Text style={s.bleH} numberOfLines={1}>{t("connected")} · {bName}</Text></View>
+        <View style={s.row}><Icon name="bluetooth" size={20} color={C.info} /><Text style={[s.bleH, dirStyle]} numberOfLines={1}>{t("connected")} · {bName}</Text></View>
         <View style={s.stats}>
           <Stat k={t("battery")} v={bInfo.bat != null ? `${bInfo.bat}%` : "—"} />
           <Stat k={t("unsent")} v={String(unsent)} warn={unsent > 0} />
@@ -238,7 +243,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         </View>
         {unsent > 0 && lost ? (
           <Btn big kind="primary" icon="upload" busy={sending !== null} title={sending !== null ? `${t("sending")} ${sending}` : t("sendNow")} onPress={sendNow} />
-        ) : unsent > 0 ? <Text style={s.small}>{t("willSendItself")}</Text> : null}
+        ) : unsent > 0 ? <Text style={[s.small, dirStyle]}>{t("willSendItself")}</Text> : null}
         <Btn kind="ghost" title={t("disconnect")} onPress={disconnect} disabled={sending !== null} />
       </View>
     );
@@ -248,22 +253,20 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
     <SafeAreaView style={s.wrap} edges={["top", "left", "right"]}>
       <View style={s.head}>
         <Image source={require("../../assets/icon.png")} style={s.logo} />
-        <Text style={s.brand} numberOfLines={1}>{t("appName")}</Text>
-        <Pressable onPress={cycleLang} style={s.langBtn} accessibilityRole="button" accessibilityLabel="Language">
-          <Icon name="globe" size={20} color={C.text} /><Text style={s.langT}>{lang.toUpperCase()}</Text>
-        </Pressable>
+        <Text style={[s.brand, dirStyle]} numberOfLines={1}>{t("appName")}</Text>
+        <LangPicker compact />
         <Pressable onPress={onHelp} style={s.round} accessibilityRole="button" accessibilityLabel={t("help")}><Icon name="help" size={22} color={C.text} /></Pressable>
       </View>
       <ScrollView contentContainerStyle={s.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.berry]} tintColor={C.berry} progressBackgroundColor={C.card} />}>
         {/* trip */}
         <Card style={s.tripCard}>
-          <Text style={s.tripK}>{t("trip")}</Text>
-          <Text style={s.tripName}>{trip?.name || "—"}</Text>
+          <Text style={[s.tripK, dirStyle]}>{t("trip")}</Text>
+          <Text style={[s.tripName, dirStyle]}>{trip?.name || "—"}</Text>
           {(trip?.from || trip?.to) ? (
             <View style={[s.row, { marginTop: 8, flexWrap: "wrap" }]}>
-              <Text style={s.route}>{trip?.from || "?"}</Text>
+              <Text style={[s.route, dirStyle]}>{trip?.from || "?"}</Text>
               <View style={{ marginHorizontal: 8 }}><Icon name="arrow-right" size={20} color="#94a3b8" /></View>
-              <Text style={s.route}>{trip?.to || "?"}</Text>
+              <Text style={[s.route, dirStyle]}>{trip?.to || "?"}</Text>
             </View>) : null}
           {trip?.vehicle ? <IconLine icon="truck" color="#94a3b8" style={s.tripSub}>{trip.vehicle}</IconLine> : null}
           <IconLine icon={offline ? "wifi-off" : "refresh"} color={offline ? "#fca5a5" : "#94a3b8"} style={[s.tripSub, offline && { color: "#fca5a5" }]}>
@@ -276,9 +279,9 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
           <Pressable onPress={openMessages} style={({ pressed }) => [s.banner, pressed && { backgroundColor: C.dark }]} accessibilityRole="button">
             <View style={s.row}>
               <Icon name="message" size={22} color="#fff" width={2} />
-              <Text style={s.bannerH}>{t("newMsgBanner")}</Text>
+              <Text style={[s.bannerH, dirStyle]}>{t("newMsgBanner")}</Text>
             </View>
-            <Text style={s.bannerT} numberOfLines={2}>{msgText(banner)}</Text>
+            <Text style={[s.bannerT, dirStyle]} numberOfLines={2}>{msgText(banner)}</Text>
           </Pressable>) : null}
 
         {/* messages */}
@@ -286,8 +289,8 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
           style={({ pressed }) => [s.msgCard, pressed && { backgroundColor: C.line2 }]}>
           <View style={[s.badge, { backgroundColor: C.soft }]}><Icon name="message" size={24} color={C.berry} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={s.big}>{t("messages")}</Text>
-            {ownerName ? <Text style={s.small} numberOfLines={1}>{t("owner")} · {ownerName}</Text> : null}
+            <Text style={[s.big, dirStyle]}>{t("messages")}</Text>
+            {ownerName ? <Text style={[s.small, dirStyle]} numberOfLines={1}>{t("owner")} · {ownerName}</Text> : null}
           </View>
           {badge ? <View style={s.unread}><Text style={s.unreadT}>{badge > 99 ? "99+" : badge}</Text></View> : null}
           <Icon name="chevron-right" size={22} color={C.faint} />
@@ -295,7 +298,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         {hint ? (
           <View style={s.hint}>
             <Icon name="info" size={20} color={C.info} />
-            <Text style={s.hintT}>{t("noVoice", { lang: LANGS.find(l => l.id === hint)?.label || hint })}</Text>
+            <Text style={[s.hintT, dirStyle]}>{t("noVoice", { lang: langLabel(hint) })}</Text>
             <Pressable onPress={dismissHint} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("close")}><Icon name="x" size={18} color={C.info} /></Pressable>
           </View>) : null}
 
@@ -303,14 +306,14 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         <Card style={gpsOk ? undefined : { backgroundColor: C.badBg, borderColor: C.badLine }}>
           <View style={s.row}>
             <View style={[s.badge, { backgroundColor: gpsOk ? C.okBg : C.card }]}><Icon name="map-pin" size={24} color={gpsOk ? C.ok : C.bad} /></View>
-            <Text style={[s.big, { flex: 1 }]}>{gpsOk ? t("recording") : t("gpsOff")}</Text>
+            <Text style={[s.big, { flex: 1 }, dirStyle]}>{gpsOk ? t("recording") : t("gpsOff")}</Text>
             <Dot color={gpsOk ? C.ok : C.bad} />
           </View>
           <View style={s.sep} />
-          <IconLine icon="clock" style={s.line}>{t("lastFix")}: <Text style={s.b}>{hhmm(gps?.lastFix)}</Text></IconLine>
-          <IconLine icon="upload" style={s.line}>{t("waiting")}: <Text style={s.b}>{gps?.waiting ?? 0} {t("points")}</Text></IconLine>
+          <IconLine icon="clock" style={s.line}>{t("lastFix")}: <Text style={[s.b, dirStyle]}>{hhmm(gps?.lastFix)}</Text></IconLine>
+          <IconLine icon="upload" style={s.line}>{t("waiting")}: <Text style={[s.b, dirStyle]}>{gps?.waiting ?? 0} {t("points")}</Text></IconLine>
           {gps && !gps.background ? (<>
-            <View style={s.warnBox}><Icon name="alert-triangle" size={20} color={C.warn} /><Text style={s.warn}>{t("bgWarn")}</Text></View>
+            <View style={s.warnBox}><Icon name="alert-triangle" size={20} color={C.warn} /><Text style={[s.warn, dirStyle]}>{t("bgWarn")}</Text></View>
             <Btn kind="ghost" icon="settings" title={t("openSettings")} onPress={() => Linking.openSettings()} />
           </>) : null}
           {!gps?.on ? <Btn icon="map-pin" title={t("gpsFix")} onPress={() => startTracking().then(r => { if (r === "denied") Linking.openSettings(); loadGps(); }).catch(() => Linking.openSettings())} /> : null}
@@ -320,17 +323,17 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         <Card>
           <View style={s.row}>
             <View style={[s.badge, { backgroundColor: C.warnBg }]}><Icon name="wifi" size={24} color={C.warn} /></View>
-            <Text style={[s.big, { flex: 1 }]}>{t("hotspot")}</Text>
+            <Text style={[s.big, { flex: 1 }, dirStyle]}>{t("hotspot")}</Text>
           </View>
-          <Text style={s.tip}>{t("hotspotTip")}</Text>
+          <Text style={[s.tip, dirStyle]}>{t("hotspotTip")}</Text>
         </Card>
 
         {/* berries */}
         <View style={[s.row, { marginTop: 10, marginBottom: 10 }]}>
-          <Text style={[s.section, { flex: 1 }]}>{t("berries")}</Text>
-          {devices.length ? <Text style={s.count}>{devices.length}</Text> : null}
+          <Text style={[s.section, { flex: 1 }, dirStyle]}>{t("berries")}</Text>
+          {devices.length ? <Text style={[s.count, dirStyle]}>{devices.length}</Text> : null}
         </View>
-        {!devices.length ? <Card><Text style={s.line}>{t("noBerries")}</Text></Card> : null}
+        {!devices.length ? <Card><Text style={[s.line, dirStyle]}>{t("noBerries")}</Text></Card> : null}
         {devices.map(d => {
           const lastSeen = toMs(d.last_seen);
           const lost = d.link === "lost";
@@ -338,44 +341,44 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
             <Card key={d.id} style={lost ? { borderColor: C.lostLine, borderLeftWidth: 4, borderLeftColor: C.lost } : undefined}>
               <View style={s.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.devName}>{d.label || d.name}</Text>
-                  {d.label && d.name ? <Text style={s.small}>{d.name}</Text> : null}
+                  <Text style={[s.devName, dirStyle]}>{d.label || d.name}</Text>
+                  {d.label && d.name ? <Text style={[s.small, dirStyle]}>{d.name}</Text> : null}
                 </View>
-                <IconLine icon="battery" style={[s.line, { marginTop: 0 }]}><Text style={s.b}>{d.battery != null ? `${d.battery}%` : "—"}</Text></IconLine>
+                <IconLine icon="battery" style={[s.line, { marginTop: 0 }]}><Text style={[s.b, dirStyle]}>{d.battery != null ? `${d.battery}%` : "—"}</Text></IconLine>
               </View>
               <View style={[s.row, { marginTop: 8 }]}><Dot color={d.online ? C.ok : C.faint} />
-                <Text style={[s.line, { marginTop: 0 }]}>{d.online ? t("online") : t("seen")} · {ago(lastSeen)}</Text></View>
+                <Text style={[s.line, { marginTop: 0 }, dirStyle]}>{d.online ? t("online") : t("seen")} · {ago(lastSeen)}</Text></View>
               <Pill style={{ marginTop: 10, marginBottom: 6 }} tone={lost ? "lost" : d.link === "ok" ? "ok" : "neutral"}
                 label={lost ? `${t("linkLost")}${d.lost_since ? ` · ${t("lostSince")} ${hhmm(toMs(d.lost_since)! + skew)}` : ""}` : d.link === "ok" ? t("linkOk") : t("linkUnknown")} />
               {connectedDevId === d.id ? blePanel(d) : (
                 <Btn kind={lost ? "primary" : "ghost"} icon="bluetooth" title={bBusy === d.id ? t("connecting") : t("connectBle")} busy={bBusy === d.id}
                   disabled={!!bBusy || sending !== null} onPress={() => connect(d)} />
               )}
-              {bBusy === d.id && bMsg ? <Text style={s.small}>{bMsg}</Text> : null}
+              {bBusy === d.id && bMsg ? <Text style={[s.small, dirStyle]}>{bMsg}</Text> : null}
             </Card>
           );
         })}
         {unknownConnected ? <Card>{blePanel()}</Card> : null}
         {!devices.length && !bInfo ? <Btn kind="ghost" icon="bluetooth" title={t("connectBle")} busy={bBusy === "*"} onPress={() => connect()} /> : null}
-        {bMsg && !bBusy ? <Text style={[s.small, { textAlign: "center", marginBottom: 10 }]}>{bMsg}</Text> : null}
+        {bMsg && !bBusy ? <Text style={[s.small, { textAlign: "center", marginBottom: 10 }, dirText]}>{bMsg}</Text> : null}
 
         {/* my details, read aloud, keep awake, end */}
         <Pressable onPress={() => setDetails(true)} accessibilityRole="button" style={({ pressed }) => [s.msgCard, pressed && { backgroundColor: C.line2 }]}>
           <Icon name="user" size={22} color={C.muted} />
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={[s.line, { marginTop: 0 }]}>{t("myDetails")}</Text>
-            {data?.phone ? <Text style={s.small}>{data.phone}</Text> : null}
+            <Text style={[s.line, { marginTop: 0 }, dirStyle]}>{t("myDetails")}</Text>
+            {data?.phone ? <Text style={[s.small, dirStyle]}>{data.phone}</Text> : null}
           </View>
           <Icon name="chevron-right" size={22} color={C.faint} />
         </Pressable>
         <Card style={s.rowCard}>
           <Icon name="volume" size={22} color={C.muted} />
-          <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }]}>{t("readAloud")}</Text>
+          <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }, dirStyle]}>{t("readAloud")}</Text>
           <Switch value={aloud} onValueChange={setAloud} trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
         </Card>
         <Card style={s.rowCard}>
           <Icon name="sun" size={22} color={C.muted} />
-          <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }]}>{t("keepAwake")}</Text>
+          <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }, dirStyle]}>{t("keepAwake")}</Text>
           <Switch value={awake} onValueChange={setAwake} trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
         </Card>
         <Btn kind="danger" icon="log-out" title={t("endTrip")} onPress={endTrip} style={{ marginTop: 6, marginBottom: 30 }} />
@@ -391,7 +394,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
 function DetailsSheet({ visible, phone: serverPhone, onClose, onSaved, onTripOver }: {
   visible: boolean; phone: string; onClose: () => void; onSaved: (phone: string) => void; onTripOver: () => void;
 }) {
-  const { t } = useT();
+  const { t, dirStyle } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   const [name, setName] = useState("");
@@ -413,7 +416,7 @@ function DetailsSheet({ visible, phone: serverPhone, onClose, onSaved, onTripOve
       onSaved(j.phone ?? phone.trim()); onClose();
     } catch (e: any) {
       if (isTripOver(e)) { onTripOver(); return; }
-      setErr(e instanceof ApiError && e.offline ? t("noNet") : e?.message || t("err"));
+      setErr(e instanceof ApiError && e.offline ? t("noNet") : t("err"));
     } finally { setBusy(false); }
   };
   return (
@@ -422,15 +425,15 @@ function DetailsSheet({ visible, phone: serverPhone, onClose, onSaved, onTripOve
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t("close")} />
         <View style={s.sheet}>
           <View style={s.row}>
-            <Text style={[s.big, { flex: 1 }]}>{t("myDetails")}</Text>
+            <Text style={[s.big, { flex: 1 }, dirStyle]}>{t("myDetails")}</Text>
             <Pressable onPress={onClose} style={s.round} accessibilityRole="button" accessibilityLabel={t("close")}><Icon name="x" size={20} color={C.text} /></Pressable>
           </View>
-          <Text style={s.small}>{t("myDetailsHelp")}</Text>
-          <Text style={s.label}>{t("yourName")}</Text>
-          <TextInput value={name} onChangeText={setName} style={s.input} maxLength={60} autoComplete="name" />
-          <Text style={s.label}>{t("yourPhone")}</Text>
+          <Text style={[s.small, dirStyle]}>{t("myDetailsHelp")}</Text>
+          <Text style={[s.label, dirStyle]}>{t("yourName")}</Text>
+          <TextInput value={name} onChangeText={setName} style={[s.input, dirStyle]} maxLength={60} autoComplete="name" />
+          <Text style={[s.label, dirStyle]}>{t("yourPhone")}</Text>
           <TextInput value={phone} onChangeText={v => setPhone(v.replace(/[^0-9+ ]/g, ""))} style={s.input} keyboardType="phone-pad" maxLength={20} autoComplete="tel" />
-          {err ? <Text style={s.errT}>{err}</Text> : null}
+          {err ? <Text style={[s.errT, dirStyle]}>{err}</Text> : null}
           <Btn big title={t("save")} busy={busy} onPress={save} style={{ marginTop: 16 }} />
         </View>
       </KeyboardAvoidingView>
@@ -439,12 +442,13 @@ function DetailsSheet({ visible, phone: serverPhone, onClose, onSaved, onTripOve
 }
 
 function IconLine({ icon, children, style, color }: { icon: IconName; children: React.ReactNode; style?: any; color?: string }) {
+  const { dirStyle } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   return (
     <View style={[s.row, { marginTop: 8 }]}>
       <View style={{ marginRight: 10 }}><Icon name={icon} size={20} color={color ?? C.muted} /></View>
-      <Text style={[style, { marginTop: 0, flexShrink: 1 }]}>{children}</Text>
+      <Text style={[style, { marginTop: 0, flexShrink: 1 }, dirStyle]}>{children}</Text>
     </View>
   );
 }

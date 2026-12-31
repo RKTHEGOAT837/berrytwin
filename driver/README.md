@@ -2,9 +2,13 @@
 
 The truck driver's app. It does **one thing**: join the trip and show its status.
 
-- **Walkthrough** (first run, re-open with **?**): 4 big steps — hotspot ON (2.4 GHz /
-  "Maximise Compatibility"), type the trip code, allow location "all the time", watch the berries.
-  English / हिंदी / ગુજરાતી (also switchable from the **A / अ / અ** button). **Watch setup video**
+- **Walkthrough** (first run, re-open with **?**): 5 big steps — hotspot ON (2.4 GHz /
+  "Maximise Compatibility"), type the trip code, allow location "all the time", watch the berries,
+  owner's messages (read aloud; reply with a quick reply, typing or the keyboard mic). Skip on every step.
+- **Languages (v2.3)**: all 13 from docs/CONTRACT.md (en hi bn mr te ta gu ur kn or ml pa as), picked from a
+  globe button (native names, current one ticked) on the walkthrough, Join and the Status header. Default =
+  the phone's language if supported, else English. Tables in `src/locales/*.ts` (`en.ts` is the master;
+  `tsc` fails if a key is missing). Urdu text is right-to-left (`dirStyle` from `useT()`), layout stays LTR. **Watch setup video**
   plays `https://berrytwin.netlify.app/media/berry-setup.mp4` in-app (expo-av) and falls back to the browser.
 - **Join**: 6-character code from the owner (auto uppercase) + name + phone (required, ≥ 10 digits) + UI language →
   `POST /api/driver/join`. The `driver_token` is kept in the secure store.
@@ -34,7 +38,7 @@ The truck driver's app. It does **one thing**: join the trip and show its status
   answers 401/410) or the driver ends it.
 
 Code: `src/App.tsx` (flow), `src/screens/{Walkthrough,Join,Status,Messages,VideoModal}.tsx`, `src/api.ts`, `src/speech.ts`,
-`src/gps.ts` (background task), `src/ble.ts` (Berry over react-native-ble-plx), `src/i18n.tsx`, `src/theme.ts`.
+`src/gps.ts` (background task), `src/ble.ts` (Berry over react-native-ble-plx), `src/i18n.tsx` + `src/locales/`, `src/theme.ts`.
 Protocol and endpoints: `../docs/CONTRACT.md`.
 
 | | |
@@ -80,7 +84,7 @@ use a development build (`npx eas build -p android --profile preview` then `npx 
 
 ## Testing checklist on real phones
 
-1. First run: walkthrough shows, language chips switch text, video plays (and "Open in browser" works).
+1. First run: walkthrough shows, the language picker switches text (try ur for right-to-left), video plays (and "Open in browser" works).
 2. Join with a code made by the owner (`Trips → Driver code`). Wrong code shows the server message.
 3. Allow location "all the time" → the notification appears (Android) / blue pill (iOS); lock the phone for 10 min,
    check the owner's live map moves every minute. Airplane mode for 5 min → "Waiting to send" grows, then drains.

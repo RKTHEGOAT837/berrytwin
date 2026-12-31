@@ -1,200 +1,128 @@
-/* Three languages, very simple words. Add a key in all three tables. */
-import React, { createContext, useContext, useEffect, useState } from "react";
+/* 13 languages (docs/CONTRACT.md → "Languages (v2.3) — every app"), very simple words.
+   The tables live in src/locales/<code>.ts. en.ts is the master: every other table is typed
+   `Dict` = Record<keyof en, string>, so a missing or extra key fails `tsc`.
+   Urdu is right-to-left: use `dirStyle` (or `dirText` for centred text) from useT() on text;
+   the layout itself stays left-to-right. */
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { I18nManager, NativeModules, Platform, TextStyle } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import en, { Dict, Key } from "./locales/en";
+import hi from "./locales/hi";
+import bn from "./locales/bn";
+import mr from "./locales/mr";
+import te from "./locales/te";
+import ta from "./locales/ta";
+import gu from "./locales/gu";
+import ur from "./locales/ur";
+import kn from "./locales/kn";
+import or from "./locales/or";
+import ml from "./locales/ml";
+import pa from "./locales/pa";
+import asm from "./locales/as";
 
-export type Lang = "en" | "hi" | "gu";
-export const LANGS: { id: Lang; label: string }[] = [
-  { id: "en", label: "English" }, { id: "hi", label: "हिंदी" }, { id: "gu", label: "ગુજરાતી" }
+export type { Key };
+export type Lang = "en" | "hi" | "bn" | "mr" | "te" | "ta" | "gu" | "ur" | "kn" | "or" | "ml" | "pa" | "as";
+
+/** Picker order, native name, speech (TTS) locale — as in CONTRACT.md. */
+export const LANGS: { id: Lang; label: string; tts: string; rtl?: boolean }[] = [
+  { id: "en", label: "English", tts: "en-IN" },
+  { id: "hi", label: "हिन्दी", tts: "hi-IN" },
+  { id: "bn", label: "বাংলা", tts: "bn-IN" },
+  { id: "mr", label: "मराठी", tts: "mr-IN" },
+  { id: "te", label: "తెలుగు", tts: "te-IN" },
+  { id: "ta", label: "தமிழ்", tts: "ta-IN" },
+  { id: "gu", label: "ગુજરાતી", tts: "gu-IN" },
+  { id: "ur", label: "اردو", tts: "ur-IN", rtl: true },
+  { id: "kn", label: "ಕನ್ನಡ", tts: "kn-IN" },
+  { id: "or", label: "ଓଡ଼ିଆ", tts: "or-IN" },
+  { id: "ml", label: "മലയാളം", tts: "ml-IN" },
+  { id: "pa", label: "ਪੰਜਾਬੀ", tts: "pa-IN" },
+  { id: "as", label: "অসমীয়া", tts: "as-IN" }
 ];
+const CODES = LANGS.map(l => l.id);
+export const isLang = (v: unknown): v is Lang => typeof v === "string" && (CODES as string[]).includes(v);
+export const langLabel = (l: string) => LANGS.find(x => x.id === l)?.label || l;
+export const isRtl = (l: string) => !!LANGS.find(x => x.id === l)?.rtl;
 
-const en = {
-  appName: "BerryTwin Driver",
-  chooseLang: "Choose language",
-  next: "Next", back: "Back", skip: "Skip", start: "Start",
-  watchVideo: "Watch setup video",
-  videoTitle: "How to set up the berry",
-  videoFail: "The video could not play here. Open it in the browser?",
-  openBrowser: "Open in browser", close: "Close",
-  w1t: "Turn ON your hotspot", w1b: "Keep the phone hotspot ON for the whole trip. Use 2.4 GHz (iPhone: \"Maximise Compatibility\"). Use the name and password the owner gave you.",
-  w2t: "Type the trip code", w2b: "The owner sends you a 6-letter code on WhatsApp or SMS. Type it in this app.",
-  w3t: "Allow location", w3b: "Choose \"Allow all the time\". The app saves the route, even with the screen off.",
-  w4t: "Watch the berries", w4b: "Green = all good. Red = the berry lost the hotspot. Stand near it and tap \"Connect by Bluetooth\".",
-  joinTitle: "Join the trip",
-  joinHelp: "Type the 6-letter code the owner sent you.",
-  code: "Trip code", yourName: "Your name", yourPhone: "Your phone number",
-  join: "Join trip", joining: "Joining…",
-  badCode: "The code must have 6 letters or numbers.",
-  noNet: "No internet. Check the signal and try again.",
-  trip: "Trip", vehicle: "Vehicle",
-  recording: "Recording route", gpsOff: "Route NOT recording", gpsFix: "Turn on location",
-  lastFix: "Last location", waiting: "Waiting to send", points: "points",
-  bgWarn: "Location is only allowed while the app is open. Set it to \"Allow all the time\".",
-  openSettings: "Open settings",
-  hotspot: "Hotspot", hotspotTip: "Keep hotspot ON · 2.4 GHz · iPhone: \"Maximise Compatibility\" ON · same name & password as the owner set.",
-  berries: "Berries in the truck", noBerries: "No berries on this trip yet.",
-  online: "Online", offline: "Not seen", seen: "Seen", ago: "min ago", justNow: "just now",
-  battery: "Battery", linkOk: "Hotspot OK", linkLost: "Hotspot LOST", linkUnknown: "Hotspot —",
-  lostSince: "lost since",
-  connectBle: "Connect by Bluetooth", connecting: "Connecting…", disconnect: "Disconnect",
-  searching: "Looking for berries… keep the phone close.",
-  pickBerry: "Which berry?", pickHelp: "Pick the berry next to you.", cancel: "Cancel",
-  noBerryFound: "No berry found. Switch it on and stand close to it.",
-  btOff: "Turn Bluetooth on and try again.", btPerm: "Bluetooth permission is needed.",
-  connected: "Connected", unsent: "Readings not sent", link: "Hotspot",
-  sendNow: "Send readings now", sending: "Sending…", sent: "Sent {n} readings. Thank you!",
-  sendFailNet: "No internet now. The readings stay safe on the berry. Try again later.",
-  willSendItself: "The berry sends by hotspot itself.",
-  updated: "Updated", refresh: "Pull down to refresh",
-  keepAwake: "Keep screen on",
-  endTrip: "End my trip", endQ: "End the trip on this phone?", endMsg: "The route stops recording. Do this only when you have delivered the load.", yes: "Yes, end", no: "No",
-  ended: "This trip has ended. Thank you!", newTrip: "Join another trip",
-  badPhone: "Type your phone number (at least 10 digits). The owner will call you on it.",
-  messages: "Messages", owner: "Owner", you: "You",
-  newMsgBanner: "New message from the owner — tap to open",
-  msgFrom: "Message from {name}", msgFromOwner: "Message from the owner",
-  translatedTag: "Translated", showOriginal: "show original", showTranslated: "show translation",
-  typeMsg: "Type a message…", send: "Send", sendFail: "Not sent. Check the internet and try again.",
-  micHint: "Tip: tap the microphone on the keyboard to speak your reply.",
-  quickTitle: "Quick replies", noMessages: "No messages yet. Messages from the owner will show here.",
-  q_ok: "OK, understood", q_reached: "Reached", q_traffic: "Stuck in traffic", q_delay: "Running late",
-  q_stopped: "Stopped for a break", q_problem: "Problem with the truck", q_call_me: "Please call me",
-  readAloud: "Read messages aloud", listen: "Listen", seenTick: "Seen", sentTick: "Sent",
-  noVoice: "This phone has no {lang} voice, so messages are read in the phone's own voice. You can add it in phone Settings → Text-to-speech.",
-  myDetails: "My details", myDetailsHelp: "The owner sees this name and number.", save: "Save", saved: "Saved",
-  help: "Help", err: "Something went wrong"
+const TABLES: Record<Lang, Dict> = { en, hi, bn, mr, te, ta, gu, ur, kn, or, ml, pa, as: asm };
+
+/** Translate outside React (background task, notifications). */
+export function tr(lang: string, k: Key, v?: Record<string, string | number>) {
+  let s = (isLang(lang) && TABLES[lang][k]) || en[k];
+  if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(String(b));
+  return s;
+}
+
+// Dev check: every translation keeps the same {placeholders} as English.
+if (__DEV__) {
+  const ph = (s: string) => (s.match(/\{\w+\}/g) || []).sort().join(",");
+  for (const [code, table] of Object.entries(TABLES))
+    for (const k of Object.keys(en) as Key[])
+      if (ph(table[k]) !== ph(en[k])) console.warn(`i18n: ${code}.${k} placeholders differ from en`);
+}
+
+/** The phone's language if we support it, else English. No native module needed. */
+function deviceLang(): Lang {
+  const tags: string[] = [];
+  try {
+    if (Platform.OS === "android") {
+      const c: any = (I18nManager as any).getConstants?.() || NativeModules.I18nManager || {};
+      if (c.localeIdentifier) tags.push(c.localeIdentifier);
+    } else {
+      const s: any = NativeModules.SettingsManager?.settings || {};
+      if (Array.isArray(s.AppleLanguages)) tags.push(...s.AppleLanguages);
+      if (s.AppleLocale) tags.push(s.AppleLocale);
+    }
+  } catch {}
+  try { tags.push(Intl.DateTimeFormat().resolvedOptions().locale); } catch {}
+  for (const tag of tags) {
+    const code = String(tag || "").toLowerCase().split(/[-_]/)[0];
+    if (code === "ory") return "or";                     // some phones report Odia as "ory"
+    if (code === "pan") return "pa";
+    if (isLang(code)) return code;
+  }
+  return "en";
+}
+
+/** Right-to-left text style for Urdu. letterSpacing 0 keeps the Arabic letters joined. */
+const RTL_TEXT: TextStyle = { writingDirection: "rtl", textAlign: "right", letterSpacing: 0 };
+const RTL_TEXT_CENTER: TextStyle = { writingDirection: "rtl", letterSpacing: 0 };
+const NONE: TextStyle = {};
+
+type Ctx = {
+  lang: Lang; setLang: (l: Lang) => void; t: (k: Key, v?: Record<string, string | number>) => string;
+  rtl: boolean;
+  /** text style for the current language: right-aligned RTL for Urdu, nothing otherwise */
+  dirStyle: TextStyle;
+  /** like dirStyle but keeps the text's own alignment (for centred text) */
+  dirText: TextStyle;
 };
-type Dict = typeof en;
-
-const hi: Dict = {
-  appName: "BerryTwin ड्राइवर",
-  chooseLang: "भाषा चुनें",
-  next: "आगे", back: "पीछे", skip: "छोड़ें", start: "शुरू करें",
-  watchVideo: "सेटअप वीडियो देखें",
-  videoTitle: "बेरी कैसे लगाएं",
-  videoFail: "वीडियो यहाँ नहीं चला। ब्राउज़र में खोलें?",
-  openBrowser: "ब्राउज़र में खोलें", close: "बंद करें",
-  w1t: "हॉटस्पॉट चालू करें", w1b: "पूरी यात्रा में फोन का हॉटस्पॉट चालू रखें। 2.4 GHz रखें (iPhone: \"Maximise Compatibility\")। मालिक ने जो नाम और पासवर्ड दिया वही रखें।",
-  w2t: "ट्रिप कोड डालें", w2b: "मालिक WhatsApp या SMS पर 6 अक्षर का कोड भेजेगा। वह कोड इस ऐप में डालें।",
-  w3t: "लोकेशन की अनुमति दें", w3b: "\"हमेशा अनुमति दें\" चुनें। स्क्रीन बंद होने पर भी ऐप रास्ता सेव करता है।",
-  w4t: "बेरी पर नज़र रखें", w4b: "हरा = सब ठीक। लाल = बेरी का हॉटस्पॉट छूट गया। उसके पास जाकर \"ब्लूटूथ से जोड़ें\" दबाएं।",
-  joinTitle: "ट्रिप से जुड़ें",
-  joinHelp: "मालिक का भेजा 6 अक्षर का कोड डालें।",
-  code: "ट्रिप कोड", yourName: "आपका नाम", yourPhone: "आपका फ़ोन नंबर",
-  join: "ट्रिप से जुड़ें", joining: "जुड़ रहे हैं…",
-  badCode: "कोड में 6 अक्षर या अंक होने चाहिए।",
-  noNet: "इंटरनेट नहीं है। सिग्नल देखें और फिर कोशिश करें।",
-  trip: "ट्रिप", vehicle: "गाड़ी",
-  recording: "रास्ता रिकॉर्ड हो रहा है", gpsOff: "रास्ता रिकॉर्ड नहीं हो रहा", gpsFix: "लोकेशन चालू करें",
-  lastFix: "आखिरी लोकेशन", waiting: "भेजना बाकी", points: "पॉइंट",
-  bgWarn: "लोकेशन सिर्फ ऐप खुला होने पर चालू है। \"हमेशा अनुमति दें\" चुनें।",
-  openSettings: "सेटिंग खोलें",
-  hotspot: "हॉटस्पॉट", hotspotTip: "हॉटस्पॉट चालू रखें · 2.4 GHz · iPhone: \"Maximise Compatibility\" चालू · मालिक वाला नाम और पासवर्ड।",
-  berries: "गाड़ी में बेरी", noBerries: "इस ट्रिप में अभी कोई बेरी नहीं।",
-  online: "ऑनलाइन", offline: "नहीं दिखी", seen: "दिखी", ago: "मिनट पहले", justNow: "अभी",
-  battery: "बैटरी", linkOk: "हॉटस्पॉट ठीक", linkLost: "हॉटस्पॉट छूटा", linkUnknown: "हॉटस्पॉट —",
-  lostSince: "कब से",
-  connectBle: "ब्लूटूथ से जोड़ें", connecting: "जोड़ रहे हैं…", disconnect: "अलग करें",
-  searching: "बेरी ढूंढ रहे हैं… फ़ोन पास रखें।",
-  pickBerry: "कौन सी बेरी?", pickHelp: "अपने पास वाली बेरी चुनें।", cancel: "रद्द करें",
-  noBerryFound: "कोई बेरी नहीं मिली। उसे चालू करें और पास खड़े रहें।",
-  btOff: "ब्लूटूथ चालू करें और फिर कोशिश करें।", btPerm: "ब्लूटूथ की अनुमति चाहिए।",
-  connected: "जुड़ गया", unsent: "न भेजी रीडिंग", link: "हॉटस्पॉट",
-  sendNow: "अभी रीडिंग भेजें", sending: "भेज रहे हैं…", sent: "{n} रीडिंग भेज दी। धन्यवाद!",
-  sendFailNet: "अभी इंटरनेट नहीं है। रीडिंग बेरी में सुरक्षित है। बाद में फिर कोशिश करें।",
-  willSendItself: "बेरी खुद हॉटस्पॉट से भेज देगी।",
-  updated: "अपडेट", refresh: "रिफ्रेश के लिए नीचे खींचें",
-  keepAwake: "स्क्रीन चालू रखें",
-  endTrip: "मेरी ट्रिप खत्म करें", endQ: "इस फ़ोन पर ट्रिप खत्म करें?", endMsg: "रास्ता रिकॉर्ड होना बंद हो जाएगा। माल पहुंचाने के बाद ही करें।", yes: "हाँ, खत्म करें", no: "नहीं",
-  ended: "यह ट्रिप खत्म हो गई। धन्यवाद!", newTrip: "दूसरी ट्रिप से जुड़ें",
-  badPhone: "अपना फ़ोन नंबर डालें (कम से कम 10 अंक)। मालिक इसी पर फ़ोन करेगा।",
-  messages: "संदेश", owner: "मालिक", you: "आप",
-  newMsgBanner: "मालिक का नया संदेश — खोलने के लिए दबाएं",
-  msgFrom: "{name} का संदेश", msgFromOwner: "मालिक का संदेश",
-  translatedTag: "अनुवाद", showOriginal: "असली संदेश देखें", showTranslated: "अनुवाद देखें",
-  typeMsg: "संदेश लिखें…", send: "भेजें", sendFail: "नहीं गया। इंटरनेट देखें और फिर कोशिश करें।",
-  micHint: "सुझाव: बोलकर जवाब देने के लिए कीबोर्ड का माइक दबाएं।",
-  quickTitle: "जल्दी जवाब", noMessages: "अभी कोई संदेश नहीं। मालिक के संदेश यहाँ दिखेंगे।",
-  q_ok: "ठीक है, समझ गया", q_reached: "पहुँच गया", q_traffic: "ट्रैफिक में फंसा हूँ", q_delay: "देर हो रही है",
-  q_stopped: "आराम के लिए रुका हूँ", q_problem: "गाड़ी में खराबी है", q_call_me: "कृपया मुझे फ़ोन करें",
-  readAloud: "संदेश बोलकर सुनाएं", listen: "सुनें", seenTick: "देखा", sentTick: "भेजा",
-  noVoice: "इस फ़ोन में {lang} आवाज़ नहीं है, इसलिए संदेश फ़ोन की अपनी आवाज़ में पढ़े जाएंगे। फ़ोन की सेटिंग → Text-to-speech में आवाज़ जोड़ सकते हैं।",
-  myDetails: "मेरी जानकारी", myDetailsHelp: "मालिक यह नाम और नंबर देखता है।", save: "सेव करें", saved: "सेव हो गया",
-  help: "मदद", err: "कुछ गड़बड़ हुई"
-};
-
-const gu: Dict = {
-  appName: "BerryTwin ડ્રાઇવર",
-  chooseLang: "ભાષા પસંદ કરો",
-  next: "આગળ", back: "પાછળ", skip: "છોડો", start: "શરૂ કરો",
-  watchVideo: "સેટઅપ વિડિયો જુઓ",
-  videoTitle: "બેરી કેવી રીતે લગાવવી",
-  videoFail: "વિડિયો અહીં ચાલ્યો નહીં. બ્રાઉઝરમાં ખોલવો છે?",
-  openBrowser: "બ્રાઉઝરમાં ખોલો", close: "બંધ કરો",
-  w1t: "હોટસ્પોટ ચાલુ કરો", w1b: "આખી મુસાફરી દરમિયાન ફોનનું હોટસ્પોટ ચાલુ રાખો. 2.4 GHz રાખો (iPhone: \"Maximise Compatibility\"). માલિકે આપેલું નામ અને પાસવર્ડ જ રાખો.",
-  w2t: "ટ્રિપ કોડ લખો", w2b: "માલિક WhatsApp અથવા SMS પર 6 અક્ષરનો કોડ મોકલશે. તે કોડ આ એપમાં લખો.",
-  w3t: "લોકેશનની પરવાનગી આપો", w3b: "\"હંમેશા પરવાનગી આપો\" પસંદ કરો. સ્ક્રીન બંધ હોય તો પણ એપ રસ્તો સાચવે છે.",
-  w4t: "બેરી પર નજર રાખો", w4b: "લીલું = બધું બરાબર. લાલ = બેરીનું હોટસ્પોટ છૂટી ગયું. તેની પાસે જઈને \"બ્લૂટૂથથી જોડો\" દબાવો.",
-  joinTitle: "ટ્રિપમાં જોડાઓ",
-  joinHelp: "માલિકે મોકલેલો 6 અક્ષરનો કોડ લખો.",
-  code: "ટ્રિપ કોડ", yourName: "તમારું નામ", yourPhone: "તમારો ફોન નંબર",
-  join: "ટ્રિપમાં જોડાઓ", joining: "જોડાઈ રહ્યા છીએ…",
-  badCode: "કોડમાં 6 અક્ષર અથવા અંક હોવા જોઈએ.",
-  noNet: "ઇન્ટરનેટ નથી. સિગ્નલ તપાસો અને ફરી પ્રયાસ કરો.",
-  trip: "ટ્રિપ", vehicle: "વાહન",
-  recording: "રસ્તો રેકોર્ડ થાય છે", gpsOff: "રસ્તો રેકોર્ડ થતો નથી", gpsFix: "લોકેશન ચાલુ કરો",
-  lastFix: "છેલ્લું લોકેશન", waiting: "મોકલવાના બાકી", points: "પોઇન્ટ",
-  bgWarn: "લોકેશન ફક્ત એપ ખુલ્લી હોય ત્યારે જ ચાલુ છે. \"હંમેશા પરવાનગી આપો\" પસંદ કરો.",
-  openSettings: "સેટિંગ ખોલો",
-  hotspot: "હોટસ્પોટ", hotspotTip: "હોટસ્પોટ ચાલુ રાખો · 2.4 GHz · iPhone: \"Maximise Compatibility\" ચાલુ · માલિકવાળું નામ અને પાસવર્ડ.",
-  berries: "વાહનમાં બેરી", noBerries: "આ ટ્રિપમાં હજી કોઈ બેરી નથી.",
-  online: "ઓનલાઇન", offline: "દેખાઈ નથી", seen: "દેખાઈ", ago: "મિનિટ પહેલાં", justNow: "હમણાં",
-  battery: "બેટરી", linkOk: "હોટસ્પોટ બરાબર", linkLost: "હોટસ્પોટ છૂટ્યું", linkUnknown: "હોટસ્પોટ —",
-  lostSince: "ક્યારથી",
-  connectBle: "બ્લૂટૂથથી જોડો", connecting: "જોડાઈ રહ્યું છે…", disconnect: "અલગ કરો",
-  searching: "બેરી શોધી રહ્યા છીએ… ફોન પાસે રાખો.",
-  pickBerry: "કઈ બેરી?", pickHelp: "તમારી પાસેની બેરી પસંદ કરો.", cancel: "રદ કરો",
-  noBerryFound: "કોઈ બેરી મળી નહીં. તેને ચાલુ કરો અને પાસે ઊભા રહો.",
-  btOff: "બ્લૂટૂથ ચાલુ કરો અને ફરી પ્રયાસ કરો.", btPerm: "બ્લૂટૂથની પરવાનગી જોઈએ.",
-  connected: "જોડાઈ ગયું", unsent: "ન મોકલેલા રીડિંગ", link: "હોટસ્પોટ",
-  sendNow: "હમણાં રીડિંગ મોકલો", sending: "મોકલી રહ્યા છીએ…", sent: "{n} રીડિંગ મોકલ્યા. આભાર!",
-  sendFailNet: "હમણાં ઇન્ટરનેટ નથી. રીડિંગ બેરીમાં સુરક્ષિત છે. પછી ફરી પ્રયાસ કરો.",
-  willSendItself: "બેરી જાતે હોટસ્પોટથી મોકલી દેશે.",
-  updated: "અપડેટ", refresh: "રિફ્રેશ કરવા નીચે ખેંચો",
-  keepAwake: "સ્ક્રીન ચાલુ રાખો",
-  endTrip: "મારી ટ્રિપ પૂરી કરો", endQ: "આ ફોન પર ટ્રિપ પૂરી કરવી છે?", endMsg: "રસ્તાનું રેકોર્ડિંગ બંધ થઈ જશે. માલ પહોંચાડ્યા પછી જ કરો.", yes: "હા, પૂરી કરો", no: "ના",
-  ended: "આ ટ્રિપ પૂરી થઈ. આભાર!", newTrip: "બીજી ટ્રિપમાં જોડાઓ",
-  badPhone: "તમારો ફોન નંબર લખો (ઓછામાં ઓછા 10 અંક). માલિક આ નંબર પર ફોન કરશે.",
-  messages: "સંદેશા", owner: "માલિક", you: "તમે",
-  newMsgBanner: "માલિકનો નવો સંદેશો — ખોલવા માટે દબાવો",
-  msgFrom: "{name} નો સંદેશો", msgFromOwner: "માલિકનો સંદેશો",
-  translatedTag: "અનુવાદ", showOriginal: "મૂળ સંદેશો જુઓ", showTranslated: "અનુવાદ જુઓ",
-  typeMsg: "સંદેશો લખો…", send: "મોકલો", sendFail: "ન ગયો. ઇન્ટરનેટ તપાસો અને ફરી પ્રયાસ કરો.",
-  micHint: "સૂચન: બોલીને જવાબ આપવા કીબોર્ડનું માઇક દબાવો.",
-  quickTitle: "ઝડપી જવાબ", noMessages: "હજી કોઈ સંદેશો નથી. માલિકના સંદેશા અહીં દેખાશે.",
-  q_ok: "બરાબર, સમજી ગયો", q_reached: "પહોંચી ગયો", q_traffic: "ટ્રાફિકમાં ફસાયો છું", q_delay: "મોડું થાય છે",
-  q_stopped: "આરામ માટે રોકાયો છું", q_problem: "ગાડીમાં ખરાબી છે", q_call_me: "મહેરબાની કરીને મને ફોન કરો",
-  readAloud: "સંદેશા બોલીને સંભળાવો", listen: "સાંભળો", seenTick: "જોયો", sentTick: "મોકલ્યો",
-  noVoice: "આ ફોનમાં {lang} અવાજ નથી, એટલે સંદેશા ફોનના પોતાના અવાજમાં વંચાશે. ફોનની સેટિંગ → Text-to-speech માં અવાજ ઉમેરી શકો છો.",
-  myDetails: "મારી માહિતી", myDetailsHelp: "માલિક આ નામ અને નંબર જુએ છે.", save: "સેવ કરો", saved: "સેવ થઈ ગયું",
-  help: "મદદ", err: "કંઈક ખોટું થયું"
-};
-
-const TABLES: Record<Lang, Dict> = { en, hi, gu };
-export type Key = keyof Dict;
-type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: Key, v?: Record<string, string | number>) => string };
-const I18n = createContext<Ctx>({ lang: "en", setLang: () => {}, t: k => en[k] });
+const I18n = createContext<Ctx>({ lang: "en", setLang: () => {}, t: k => en[k], rtl: false, dirStyle: NONE, dirText: NONE });
 export const QUICK_KEY = { ok: "q_ok", reached: "q_reached", traffic: "q_traffic", delay: "q_delay", stopped: "q_stopped", problem: "q_problem", call_me: "q_call_me" } as const;
-const LANG_KEY = "btd.lang";
+export const LANG_KEY = "btd.lang";
+
+/** The saved language (for code outside React, e.g. the GPS notification). */
+export async function savedLang(): Promise<Lang> {
+  const v = await AsyncStorage.getItem(LANG_KEY).catch(() => null);
+  return isLang(v) ? v : deviceLang();
+}
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setL] = useState<Lang>("en");
-  useEffect(() => { AsyncStorage.getItem(LANG_KEY).then(v => { if (v === "en" || v === "hi" || v === "gu") setL(v); }); }, []);
-  const setLang = (l: Lang) => { setL(l); AsyncStorage.setItem(LANG_KEY, l); };
-  const t = (k: Key, v?: Record<string, string | number>) => {
-    let s = TABLES[lang][k] || en[k];
-    if (v) for (const [a, b] of Object.entries(v)) s = s.replace(`{${a}}`, String(b));
-    return s;
-  };
-  return <I18n.Provider value={{ lang, setLang, t }}>{children}</I18n.Provider>;
+  const [lang, setL] = useState<Lang>(deviceLang);
+  useEffect(() => { AsyncStorage.getItem(LANG_KEY).then(v => { if (isLang(v)) setL(v); }).catch(() => {}); }, []);
+  const value = useMemo<Ctx>(() => {
+    const rtl = isRtl(lang);
+    return {
+      lang, rtl,
+      setLang: (l: Lang) => { setL(l); AsyncStorage.setItem(LANG_KEY, l).catch(() => {}); },
+      t: (k, v) => tr(lang, k, v),
+      dirStyle: rtl ? RTL_TEXT : NONE,
+      dirText: rtl ? RTL_TEXT_CENTER : NONE
+    };
+  }, [lang]);
+  return <I18n.Provider value={value}>{children}</I18n.Provider>;
 }
 export const useT = () => useContext(I18n);
+
+/** Direction for text whose language we don't know (e.g. a message): RTL if it has Arabic script. */
+export const textDir = (s: string): TextStyle => (/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s) ? RTL_TEXT : NONE);

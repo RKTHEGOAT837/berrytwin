@@ -1,10 +1,10 @@
-/* First-run walkthrough: 4 steps, one clear picture each, very few words. Reopened from the help button. */
+/* First-run walkthrough: 5 steps (hotspot, code, location, berries, messages), one clear picture each, very few words. Reopened from the help button. */
 import React, { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Palette, useC, useStyles } from "../theme";
 import { Key, useT } from "../i18n";
-import { Btn, Icon, IconName, LangChips } from "../ui";
+import { Btn, Icon, IconName, LangPicker } from "../ui";
 import VideoModal from "./VideoModal";
 
 type Tone = { fg: keyof Palette; bg: keyof Palette };
@@ -12,11 +12,12 @@ const STEPS: ({ icon: IconName; title: Key; body: Key } & Tone)[] = [
   { icon: "wifi", title: "w1t", body: "w1b", fg: "berry", bg: "soft" },
   { icon: "key", title: "w2t", body: "w2b", fg: "warn", bg: "warnBg" },
   { icon: "map-pin", title: "w3t", body: "w3b", fg: "info", bg: "infoBg" },
-  { icon: "check-circle", title: "w4t", body: "w4b", fg: "ok", bg: "okBg" }
+  { icon: "check-circle", title: "w4t", body: "w4b", fg: "ok", bg: "okBg" },
+  { icon: "message", title: "w5t", body: "w5b", fg: "lost", bg: "lostBg" }
 ];
 
 export default function Walkthrough({ onDone }: { onDone: () => void }) {
-  const { t } = useT();
+  const { t, dirText } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   const [i, setI] = useState(0);
@@ -28,18 +29,18 @@ export default function Walkthrough({ onDone }: { onDone: () => void }) {
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.top}>
           <Image source={require("../../assets/icon.png")} style={s.logo} />
-          <Text style={s.brand}>{t("appName")}</Text>
-          {!last && <Pressable onPress={onDone} hitSlop={10} accessibilityRole="button"><Text style={s.skip}>{t("skip")}</Text></Pressable>}
+          <Text style={[s.brand, dirText]} numberOfLines={1}>{t("appName")}</Text>
+          <Pressable onPress={onDone} hitSlop={10} accessibilityRole="button"><Text style={[s.skip, dirText]}>{t("skip")}</Text></Pressable>
         </View>
-        <LangChips />
+        <LangPicker />
         <View style={s.pic}>
           <View style={[s.ring, { backgroundColor: C[st.bg] as string }]}>
             <Icon name={st.icon} size={64} color={C[st.fg] as string} width={1.5} />
           </View>
         </View>
         <Text style={s.step}>{i + 1} / {STEPS.length}</Text>
-        <Text style={s.title}>{t(st.title)}</Text>
-        <Text style={s.body}>{t(st.body)}</Text>
+        <Text style={[s.title, dirText]}>{t(st.title)}</Text>
+        <Text style={[s.body, dirText]}>{t(st.body)}</Text>
         <View style={s.dots}>
           {STEPS.map((_, k) => <View key={k} style={[s.d, k <= i && s.dOn]} />)}
         </View>

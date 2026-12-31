@@ -52,6 +52,8 @@ label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin:12px 
 .err{color:var(--bad);font-size:14px;margin-top:10px}.hide{display:none!important}
 .step{display:flex;gap:12px;margin:10px 0}.num{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink);flex:none}
 a{color:var(--acc)}
+.wt{padding-top:6px}.wt-art{width:168px;height:168px;margin:18px auto 20px;border-radius:50%;background:var(--vio-s);color:var(--acc);display:grid;place-items:center}.wt-art svg{width:112px;height:112px}
+.wt h1{margin-top:0}.wt-b{font-size:17px;min-height:78px}.dots{display:flex;justify-content:center;gap:6px;margin:18px 0 14px}.dots span{width:22px;height:3px;border-radius:2px;background:var(--line)}.dots span.on{background:var(--acc)}
 </style>
 </head>
 <body>
@@ -59,7 +61,9 @@ a{color:var(--acc)}
 <script>
 /* BerryTwin Driver for iPhone — a Home Screen web app that only opens on iPhones.
    iPhone web apps can't keep GPS running with the screen off, so this asks the driver
-   to keep the screen on (it holds a screen wake lock when the phone allows it). */
+   to keep the screen on (it holds a screen wake lock when the phone allows it).
+   Every word on screen comes from TX below, in the 13 languages of docs/CONTRACT.md
+   "Languages (v2.3)". Owner messages are translated on the server and read aloud. */
 const $ = s => document.querySelector(s), root = $("#root");
 const IS_IPHONE = /iPhone|iPod/.test(navigator.userAgent) && !/iPad/.test(navigator.userAgent);
 const STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
@@ -75,28 +79,280 @@ const I = {
   msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
-  back: '<path d="m15 18-6-6 6-6"/>'
+  back: '<path d="m15 18-6-6 6-6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
 };
-/* ---------- language: messages are translated and read aloud in it ---------- */
-const LANGS = { en: "English", hi: "हिन्दी", gu: "ગુજરાતી", mr: "मराठी" };
-const VOICE = { en: "en-IN", hi: "hi-IN", gu: "gu-IN", mr: "mr-IN" };
+/* ---------- language: every screen, and messages are translated and read aloud in it ---------- */
+const LANGS = [["en", "English"], ["hi", "हिन्दी"], ["bn", "বাংলা"], ["mr", "मराठी"], ["te", "తెలుగు"], ["ta", "தமிழ்"], ["gu", "ગુજરાતી"],
+               ["ur", "اردو"], ["kn", "ಕನ್ನಡ"], ["or", "ଓଡ଼ିଆ"], ["ml", "മലയാളം"], ["pa", "ਪੰਜਾਬੀ"], ["as", "অসমীয়া"]];
+const VOICE = Object.fromEntries(LANGS.map(([k]) => [k, k + "-IN"]));
 const TX = {
-  en: { messages: "Messages", fromOwner: "Message from the owner", write: "Write a reply…", send: "Send", back: "Back", none: "No messages yet. The owner's messages appear here and are read aloud.", newMsg: "New message from the owner — tap to open", voiceOn: "Read messages aloud", testVoice: "Turn on voice", micHint: "Tip: tap the microphone on the keyboard to speak your reply.", translated: "Translated", original: "Show original", showTr: "Show translation", read: "Read", lang: "Language", noVoice: "This iPhone has no voice for this language, so messages are read in the default voice.",
+  en: { help: "Help", notIph: "This app is for iPhone", notIphP: "Open {url} in Safari on an iPhone.", notIphA: "On Android, get the BerryTwin Driver app here:", dlPage: "Download page",
+        instH: "Add to your Home Screen", instP: "So it opens like a normal app during the trip.", inst1: "Tap Share {icon} at the bottom of Safari.", inst2: "Tap “Add to Home Screen”, then “Add”.", inst3: "Open “BT Driver” from your Home Screen.", instSkip: "Continue in Safari",
+        joinH: "Join your trip", joinP: "Type the 6-letter code the owner sent you.", name: "Your name", namePh: "Name", phone: "Mobile number", phonePh: "10-digit mobile number", joinBtn: "Join trip",
+        hsTip: "Turn your Personal Hotspot on and switch on Maximise Compatibility so the berries can connect.", errPhone: "Enter your mobile number (10 digits) so the owner can call you.",
+        loading: "Loading…", route: "Route", hsH: "Keep your hotspot on", hsP: "Personal Hotspot ON, Maximise Compatibility ON, for the whole trip.",
+        scrH: "Keep this screen open", scrP: "iPhone only records the route while BerryTwin Driver is on screen. Plug the phone in.",
+        leave: "End my trip", leaveQ: "End your part of this trip? The route stops recording.", left: "You left the trip.",
+        trip: "Trip", berries: "Berries", noBerries: "No berries on this trip.", synced: "Synced {t}", notSynced: "Not synced yet", battery: "Battery {n}%", hsOk: "Hotspot OK", hsLost: "Hotspot lost", waiting: "Waiting",
+        notRec: "Not recording", locBlocked: "Location is blocked. Settings → Privacy → Location Services → Safari Websites → While Using.", recording: "Recording route", waitGps: "Waiting for GPS", lastFix: "Last fix {t}", pending: "{n} waiting to send",
+        never: "never", justNow: "just now", minAgo: "{n} min ago", hAgo: "{n} h ago", ended: "This trip has ended.", wrong: "Something went wrong ({n})", readAloud: "Read aloud",
+        next: "Next", skip: "Skip", start: "Start", stepOf: "{n} / {m}",
+        wt1t: "Join your trip", wt1b: "Type the 6-letter trip code the owner sent you, your name and mobile number, and pick your language.",
+        wt2t: "Allow location", wt2b: "When the iPhone asks, tap “Allow While Using App”. The owner sees the truck on the map.",
+        wt3t: "Keep the app open and the hotspot on", wt3b: "Keep this screen open and the phone charging. Keep Personal Hotspot and Maximise Compatibility on for the whole trip.",
+        wt4t: "Berries", wt4b: "The trip screen shows every berry. Green “{ok}” means it is sending readings through your phone.",
+        wt5t: "Messages from the owner", wt5b: "The owner's messages are read aloud in your language — tap “{voice}” once. Reply with one tap, by typing or with the mic.",
+        wt6t: "End of trip", wt6b: "After delivery, tap “{end}”. The route stops recording.",
+        messages: "Messages", fromOwner: "Message from the owner", write: "Write a reply…", send: "Send", back: "Back", none: "No messages yet. The owner's messages appear here and are read aloud.", newMsg: "New message from the owner — tap to open", voiceOn: "Read messages aloud", testVoice: "Turn on voice", micHint: "Tip: tap the microphone on the keyboard to speak your reply.", translated: "Translated", original: "Show original", showTr: "Show translation", read: "Read", lang: "Language", noVoice: "This iPhone has no voice for this language, so messages are read in the default voice.",
         q: { ok: "OK, understood", reached: "Reached", traffic: "Stuck in traffic", delay: "Running late", stopped: "Stopped for a break", problem: "Problem with the truck", call_me: "Please call me" } },
-  hi: { messages: "संदेश", fromOwner: "मालिक का संदेश", write: "जवाब लिखें…", send: "भेजें", back: "वापस", none: "अभी कोई संदेश नहीं। मालिक के संदेश यहाँ आएँगे और पढ़कर सुनाए जाएँगे।", newMsg: "मालिक का नया संदेश — खोलने के लिए दबाएँ", voiceOn: "संदेश पढ़कर सुनाएँ", testVoice: "आवाज़ चालू करें", micHint: "बोलकर जवाब देने के लिए कीबोर्ड का माइक दबाएँ।", translated: "अनुवाद किया गया", original: "मूल देखें", showTr: "अनुवाद देखें", read: "पढ़ा गया", lang: "भाषा", noVoice: "इस iPhone में इस भाषा की आवाज़ नहीं है, इसलिए सामान्य आवाज़ में पढ़ा जाएगा।",
+  hi: { help: "मदद", notIph: "यह ऐप iPhone के लिए है", notIphP: "iPhone पर Safari में {url} खोलें।", notIphA: "Android पर BerryTwin Driver ऐप यहाँ से लें:", dlPage: "डाउनलोड पेज",
+        instH: "होम स्क्रीन पर जोड़ें", instP: "ताकि सफ़र में यह आम ऐप की तरह खुले।", inst1: "Safari में नीचे शेयर {icon} दबाएँ।", inst2: "“होम स्क्रीन में जोड़ें” दबाएँ, फिर “जोड़ें”।", inst3: "होम स्क्रीन से “BT Driver” खोलें।", instSkip: "Safari में ही चलाएँ",
+        joinH: "अपनी ट्रिप से जुड़ें", joinP: "मालिक का भेजा 6 अक्षर का कोड लिखें।", name: "आपका नाम", namePh: "नाम", phone: "मोबाइल नंबर", phonePh: "10 अंकों का मोबाइल नंबर", joinBtn: "ट्रिप से जुड़ें",
+        hsTip: "अपना पर्सनल हॉटस्पॉट चालू करें और मैक्सिमाइज़ कम्पैटिबिलिटी चालू करें ताकि बेरी जुड़ सकें।", errPhone: "अपना मोबाइल नंबर (10 अंक) डालें ताकि मालिक आपको फ़ोन कर सके।",
+        loading: "लोड हो रहा है…", route: "रास्ता", hsH: "हॉटस्पॉट चालू रखें", hsP: "पूरी ट्रिप में पर्सनल हॉटस्पॉट चालू, मैक्सिमाइज़ कम्पैटिबिलिटी चालू।",
+        scrH: "यह स्क्रीन खुली रखें", scrP: "iPhone रास्ता तभी रिकॉर्ड करता है जब BerryTwin Driver स्क्रीन पर खुला हो। फ़ोन चार्जिंग पर लगाएँ।",
+        leave: "मेरी ट्रिप खत्म करें", leaveQ: "क्या आप अपनी ट्रिप खत्म करना चाहते हैं? रास्ता रिकॉर्ड होना बंद हो जाएगा।", left: "आपने ट्रिप छोड़ दी।",
+        trip: "ट्रिप", berries: "बेरी", noBerries: "इस ट्रिप में कोई बेरी नहीं है।", synced: "सिंक हुआ {t}", notSynced: "अभी सिंक नहीं हुआ", battery: "बैटरी {n}%", hsOk: "हॉटस्पॉट ठीक", hsLost: "हॉटस्पॉट टूटा", waiting: "इंतज़ार",
+        notRec: "रिकॉर्ड नहीं हो रहा", locBlocked: "लोकेशन बंद है। सेटिंग्स → प्राइवेसी → लोकेशन सर्विसेज़ → Safari वेबसाइट्स → ऐप चलते समय।", recording: "रास्ता रिकॉर्ड हो रहा है", waitGps: "GPS का इंतज़ार", lastFix: "आख़िरी लोकेशन {t}", pending: "{n} भेजने बाकी",
+        never: "कभी नहीं", justNow: "अभी", minAgo: "{n} मिनट पहले", hAgo: "{n} घंटे पहले", ended: "यह ट्रिप खत्म हो गई है।", wrong: "कुछ गड़बड़ हुई ({n})", readAloud: "पढ़कर सुनाएँ",
+        next: "आगे", skip: "छोड़ें", start: "शुरू करें", stepOf: "{n} / {m}",
+        wt1t: "ट्रिप से जुड़ें", wt1b: "मालिक का भेजा 6 अक्षर का ट्रिप कोड, अपना नाम और मोबाइल नंबर डालें, और अपनी भाषा चुनें।",
+        wt2t: "लोकेशन की इजाज़त दें", wt2b: "iPhone पूछे तो “ऐप चलते समय अनुमति दें” दबाएँ। मालिक नक्शे पर ट्रक देखता है।",
+        wt3t: "ऐप खुला रखें, हॉटस्पॉट चालू रखें", wt3b: "यह स्क्रीन खुली और फ़ोन चार्जिंग पर रखें। पूरी ट्रिप में पर्सनल हॉटस्पॉट और मैक्सिमाइज़ कम्पैटिबिलिटी चालू रखें।",
+        wt4t: "बेरी", wt4b: "ट्रिप स्क्रीन पर हर बेरी दिखता है। हरा “{ok}” मतलब वह आपके फ़ोन से डेटा भेज रहा है।",
+        wt5t: "मालिक के संदेश", wt5b: "मालिक के संदेश आपकी भाषा में पढ़कर सुनाए जाते हैं — एक बार “{voice}” दबाएँ। एक टैप से, लिखकर या माइक से जवाब दें।",
+        wt6t: "ट्रिप का अंत", wt6b: "माल पहुँचाने के बाद “{end}” दबाएँ। रास्ता रिकॉर्ड होना बंद हो जाएगा।",
+        messages: "संदेश", fromOwner: "मालिक का संदेश", write: "जवाब लिखें…", send: "भेजें", back: "वापस", none: "अभी कोई संदेश नहीं। मालिक के संदेश यहाँ आएँगे और पढ़कर सुनाए जाएँगे।", newMsg: "मालिक का नया संदेश — खोलने के लिए दबाएँ", voiceOn: "संदेश पढ़कर सुनाएँ", testVoice: "आवाज़ चालू करें", micHint: "बोलकर जवाब देने के लिए कीबोर्ड का माइक दबाएँ।", translated: "अनुवाद किया गया", original: "मूल देखें", showTr: "अनुवाद देखें", read: "पढ़ा गया", lang: "भाषा", noVoice: "इस iPhone में इस भाषा की आवाज़ नहीं है, इसलिए सामान्य आवाज़ में पढ़ा जाएगा।",
         q: { ok: "ठीक है, समझ गया", reached: "पहुँच गया", traffic: "ट्रैफिक में फँसा हूँ", delay: "देर हो रही है", stopped: "थोड़ी देर रुका हूँ", problem: "गाड़ी में दिक्कत है", call_me: "कृपया मुझे फ़ोन करें" } },
-  gu: { messages: "સંદેશા", fromOwner: "માલિકનો સંદેશ", write: "જવાબ લખો…", send: "મોકલો", back: "પાછા", none: "હજી કોઈ સંદેશ નથી. માલિકના સંદેશા અહીં આવશે અને વાંચીને સંભળાવાશે.", newMsg: "માલિકનો નવો સંદેશ — ખોલવા દબાવો", voiceOn: "સંદેશા વાંચીને સંભળાવો", testVoice: "અવાજ ચાલુ કરો", micHint: "બોલીને જવાબ આપવા કીબોર્ડનું માઇક દબાવો.", translated: "અનુવાદ થયેલ", original: "મૂળ જુઓ", showTr: "અનુવાદ જુઓ", read: "વાંચ્યું", lang: "ભાષા", noVoice: "આ iPhone માં આ ભાષાનો અવાજ નથી, તેથી સામાન્ય અવાજમાં વાંચાશે.",
+  bn: { help: "সাহায্য", notIph: "এই অ্যাপ iPhone-এর জন্য", notIphP: "iPhone-এ Safari-তে {url} খুলুন।", notIphA: "Android-এ BerryTwin Driver অ্যাপ এখান থেকে নিন:", dlPage: "ডাউনলোড পেজ",
+        instH: "হোম স্ক্রিনে যোগ করুন", instP: "যাতে যাত্রার সময় এটা সাধারণ অ্যাপের মতো খোলে।", inst1: "Safari-র নিচে শেয়ার {icon} চাপুন।", inst2: "“হোম স্ক্রিনে যোগ করুন” চাপুন, তারপর “যোগ করুন”।", inst3: "হোম স্ক্রিন থেকে “BT Driver” খুলুন।", instSkip: "Safari-তেই চালান",
+        joinH: "আপনার ট্রিপে যোগ দিন", joinP: "মালিকের পাঠানো 6 অক্ষরের কোড লিখুন।", name: "আপনার নাম", namePh: "নাম", phone: "মোবাইল নম্বর", phonePh: "10 সংখ্যার মোবাইল নম্বর", joinBtn: "ট্রিপে যোগ দিন",
+        hsTip: "পার্সোনাল হটস্পট চালু করুন আর ম্যাক্সিমাইজ কম্প্যাটিবিলিটি চালু করুন, যাতে বেরিগুলো যুক্ত হতে পারে।", errPhone: "আপনার মোবাইল নম্বর (10 সংখ্যা) দিন, যাতে মালিক আপনাকে ফোন করতে পারেন।",
+        loading: "লোড হচ্ছে…", route: "রাস্তা", hsH: "হটস্পট চালু রাখুন", hsP: "পুরো ট্রিপে পার্সোনাল হটস্পট চালু, ম্যাক্সিমাইজ কম্প্যাটিবিলিটি চালু।",
+        scrH: "এই স্ক্রিন খোলা রাখুন", scrP: "BerryTwin Driver স্ক্রিনে খোলা থাকলেই iPhone রাস্তা রেকর্ড করে। ফোন চার্জে লাগান।",
+        leave: "আমার ট্রিপ শেষ করুন", leaveQ: "আপনার ট্রিপ শেষ করবেন? রাস্তা রেকর্ড হওয়া বন্ধ হবে।", left: "আপনি ট্রিপ ছেড়ে দিয়েছেন।",
+        trip: "ট্রিপ", berries: "বেরি", noBerries: "এই ট্রিপে কোনো বেরি নেই।", synced: "সিঙ্ক হয়েছে {t}", notSynced: "এখনো সিঙ্ক হয়নি", battery: "ব্যাটারি {n}%", hsOk: "হটস্পট ঠিক আছে", hsLost: "হটস্পট নেই", waiting: "অপেক্ষা",
+        notRec: "রেকর্ড হচ্ছে না", locBlocked: "লোকেশন বন্ধ। সেটিংস → প্রাইভেসি → লোকেশন সার্ভিস → Safari ওয়েবসাইট → অ্যাপ চলার সময়।", recording: "রাস্তা রেকর্ড হচ্ছে", waitGps: "GPS-এর অপেক্ষা", lastFix: "শেষ লোকেশন {t}", pending: "{n}টি পাঠানো বাকি",
+        never: "কখনো না", justNow: "এইমাত্র", minAgo: "{n} মিনিট আগে", hAgo: "{n} ঘণ্টা আগে", ended: "এই ট্রিপ শেষ হয়ে গেছে।", wrong: "কিছু ভুল হয়েছে ({n})", readAloud: "পড়ে শোনান",
+        next: "পরের", skip: "বাদ দিন", start: "শুরু করুন", stepOf: "{n} / {m}",
+        wt1t: "ট্রিপে যোগ দিন", wt1b: "মালিকের পাঠানো 6 অক্ষরের ট্রিপ কোড, আপনার নাম ও মোবাইল নম্বর দিন, আর আপনার ভাষা বাছুন।",
+        wt2t: "লোকেশনের অনুমতি দিন", wt2b: "iPhone জিজ্ঞেস করলে “অ্যাপ চলার সময় অনুমতি দিন” চাপুন। মালিক ম্যাপে ট্রাক দেখতে পান।",
+        wt3t: "অ্যাপ খোলা রাখুন, হটস্পট চালু রাখুন", wt3b: "এই স্ক্রিন খোলা আর ফোন চার্জে রাখুন। পুরো ট্রিপে পার্সোনাল হটস্পট আর ম্যাক্সিমাইজ কম্প্যাটিবিলিটি চালু রাখুন।",
+        wt4t: "বেরি", wt4b: "ট্রিপ স্ক্রিনে প্রতিটি বেরি দেখা যায়। সবুজ “{ok}” মানে সেটা আপনার ফোন দিয়ে ডেটা পাঠাচ্ছে।",
+        wt5t: "মালিকের মেসেজ", wt5b: "মালিকের মেসেজ আপনার ভাষায় পড়ে শোনানো হয় — একবার “{voice}” চাপুন। এক চাপে, লিখে বা মাইকে উত্তর দিন।",
+        wt6t: "ট্রিপ শেষ", wt6b: "মাল পৌঁছে দিয়ে “{end}” চাপুন। রাস্তা রেকর্ড হওয়া বন্ধ হবে।",
+        messages: "মেসেজ", fromOwner: "মালিকের মেসেজ", write: "উত্তর লিখুন…", send: "পাঠান", back: "পিছনে", none: "এখনো কোনো মেসেজ নেই। মালিকের মেসেজ এখানে আসবে আর পড়ে শোনানো হবে।", newMsg: "মালিকের নতুন মেসেজ — খুলতে চাপুন", voiceOn: "মেসেজ পড়ে শোনান", testVoice: "আওয়াজ চালু করুন", micHint: "বলে উত্তর দিতে কিবোর্ডের মাইক চাপুন।", translated: "অনুবাদ করা", original: "আসল দেখুন", showTr: "অনুবাদ দেখুন", read: "পড়া হয়েছে", lang: "ভাষা", noVoice: "এই iPhone-এ এই ভাষার আওয়াজ নেই, তাই সাধারণ আওয়াজে পড়া হবে।",
+        q: { ok: "ঠিক আছে, বুঝেছি", reached: "পৌঁছে গেছি", traffic: "জ্যামে আটকে আছি", delay: "দেরি হচ্ছে", stopped: "একটু থেমেছি", problem: "গাড়িতে সমস্যা", call_me: "আমাকে ফোন করুন" } },
+  mr: { help: "मदत", notIph: "हे ॲप iPhone साठी आहे", notIphP: "iPhone वर Safari मध्ये {url} उघडा.", notIphA: "Android वर BerryTwin Driver ॲप इथून घ्या:", dlPage: "डाउनलोड पेज",
+        instH: "होम स्क्रीनवर जोडा", instP: "म्हणजे प्रवासात हे साध्या ॲपसारखे उघडेल.", inst1: "Safari मध्ये खाली शेअर {icon} दाबा.", inst2: "“होम स्क्रीनवर जोडा” दाबा, मग “जोडा”.", inst3: "होम स्क्रीनवरून “BT Driver” उघडा.", instSkip: "Safari मध्येच चालू ठेवा",
+        joinH: "तुमच्या ट्रिपमध्ये सामील व्हा", joinP: "मालकाने पाठवलेला 6 अक्षरी कोड टाका.", name: "तुमचे नाव", namePh: "नाव", phone: "मोबाइल नंबर", phonePh: "10 अंकी मोबाइल नंबर", joinBtn: "ट्रिपमध्ये सामील व्हा",
+        hsTip: "पर्सनल हॉटस्पॉट सुरू करा आणि मॅक्सिमाइज कॉम्पॅटिबिलिटी सुरू करा, म्हणजे बेरी जोडल्या जातील.", errPhone: "तुमचा मोबाइल नंबर (10 अंक) टाका, म्हणजे मालक तुम्हाला फोन करू शकेल.",
+        loading: "लोड होत आहे…", route: "रस्ता", hsH: "हॉटस्पॉट सुरू ठेवा", hsP: "पूर्ण ट्रिपभर पर्सनल हॉटस्पॉट सुरू, मॅक्सिमाइज कॉम्पॅटिबिलिटी सुरू.",
+        scrH: "ही स्क्रीन उघडी ठेवा", scrP: "BerryTwin Driver स्क्रीनवर उघडे असतानाच iPhone रस्ता नोंदवतो. फोन चार्जिंगला लावा.",
+        leave: "माझी ट्रिप संपवा", leaveQ: "तुमची ट्रिप संपवायची? रस्त्याची नोंद थांबेल.", left: "तुम्ही ट्रिप सोडली.",
+        trip: "ट्रिप", berries: "बेरी", noBerries: "या ट्रिपमध्ये एकही बेरी नाही.", synced: "सिंक झाले {t}", notSynced: "अजून सिंक झाले नाही", battery: "बॅटरी {n}%", hsOk: "हॉटस्पॉट ठीक", hsLost: "हॉटस्पॉट तुटला", waiting: "थांबा",
+        notRec: "नोंद होत नाही", locBlocked: "लोकेशन बंद आहे. सेटिंग्ज → प्रायव्हसी → लोकेशन सर्व्हिसेस → Safari वेबसाइट्स → ॲप वापरताना.", recording: "रस्त्याची नोंद सुरू", waitGps: "GPS ची वाट", lastFix: "शेवटचे लोकेशन {t}", pending: "{n} पाठवायचे बाकी",
+        never: "कधीच नाही", justNow: "आत्ताच", minAgo: "{n} मिनिटांपूर्वी", hAgo: "{n} तासांपूर्वी", ended: "ही ट्रिप संपली आहे.", wrong: "काहीतरी चुकले ({n})", readAloud: "वाचून दाखवा",
+        next: "पुढे", skip: "वगळा", start: "सुरू करा", stepOf: "{n} / {m}",
+        wt1t: "ट्रिपमध्ये सामील व्हा", wt1b: "मालकाने पाठवलेला 6 अक्षरी ट्रिप कोड, तुमचे नाव आणि मोबाइल नंबर टाका, आणि तुमची भाषा निवडा.",
+        wt2t: "लोकेशनची परवानगी द्या", wt2b: "iPhone ने विचारल्यावर “ॲप वापरताना परवानगी द्या” दाबा. मालकाला नकाशावर ट्रक दिसतो.",
+        wt3t: "ॲप उघडे ठेवा, हॉटस्पॉट सुरू ठेवा", wt3b: "ही स्क्रीन उघडी आणि फोन चार्जिंगला ठेवा. पूर्ण ट्रिपभर पर्सनल हॉटस्पॉट आणि मॅक्सिमाइज कॉम्पॅटिबिलिटी सुरू ठेवा.",
+        wt4t: "बेरी", wt4b: "ट्रिप स्क्रीनवर प्रत्येक बेरी दिसते. हिरवे “{ok}” म्हणजे ती तुमच्या फोनमधून माहिती पाठवत आहे.",
+        wt5t: "मालकाचे संदेश", wt5b: "मालकाचे संदेश तुमच्या भाषेत वाचून दाखवले जातात — एकदा “{voice}” दाबा. एका टॅपने, लिहून किंवा माइकने उत्तर द्या.",
+        wt6t: "ट्रिपचा शेवट", wt6b: "माल पोहोचवल्यावर “{end}” दाबा. रस्त्याची नोंद थांबेल.",
+        messages: "संदेश", fromOwner: "मालकाचा संदेश", write: "उत्तर लिहा…", send: "पाठवा", back: "मागे", none: "अजून कोणताही संदेश नाही. मालकाचे संदेश इथे येतील आणि वाचून दाखवले जातील.", newMsg: "मालकाचा नवीन संदेश — उघडण्यासाठी दाबा", voiceOn: "संदेश वाचून दाखवा", testVoice: "आवाज सुरू करा", micHint: "बोलून उत्तर देण्यासाठी कीबोर्डवरील माइक दाबा.", translated: "अनुवादित", original: "मूळ पहा", showTr: "अनुवाद पहा", read: "वाचले", lang: "भाषा", noVoice: "या iPhone मध्ये या भाषेचा आवाज नाही, म्हणून सामान्य आवाजात वाचले जाईल.",
+        q: { ok: "ठीक आहे, समजले", reached: "पोहोचलो", traffic: "ट्रॅफिकमध्ये अडकलो आहे", delay: "उशीर होत आहे", stopped: "थोडा वेळ थांबलो आहे", problem: "गाडीत अडचण आहे", call_me: "कृपया मला फोन करा" } },
+  te: { help: "సహాయం", notIph: "ఈ యాప్ iPhone కోసం", notIphP: "iPhone లో Safari లో {url} తెరవండి.", notIphA: "Android లో BerryTwin Driver యాప్‌ను ఇక్కడ తీసుకోండి:", dlPage: "డౌన్‌లోడ్ పేజీ",
+        instH: "హోమ్ స్క్రీన్‌కు జోడించండి", instP: "ప్రయాణంలో ఇది మామూలు యాప్ లాగా తెరుచుకుంటుంది.", inst1: "Safari కింద షేర్ {icon} నొక్కండి.", inst2: "“హోమ్ స్క్రీన్‌కు జోడించు” నొక్కి, తర్వాత “జోడించు” నొక్కండి.", inst3: "హోమ్ స్క్రీన్ నుంచి “BT Driver” తెరవండి.", instSkip: "Safari లోనే కొనసాగండి",
+        joinH: "మీ ట్రిప్‌లో చేరండి", joinP: "యజమాని పంపిన 6 అక్షరాల కోడ్ టైప్ చేయండి.", name: "మీ పేరు", namePh: "పేరు", phone: "మొబైల్ నంబర్", phonePh: "10 అంకెల మొబైల్ నంబర్", joinBtn: "ట్రిప్‌లో చేరండి",
+        hsTip: "బెర్రీలు కనెక్ట్ అవ్వడానికి పర్సనల్ హాట్‌స్పాట్ ఆన్ చేసి, మాక్సిమైజ్ కంపాటిబిలిటీ ఆన్ చేయండి.", errPhone: "యజమాని మీకు ఫోన్ చేయడానికి మీ మొబైల్ నంబర్ (10 అంకెలు) ఇవ్వండి.",
+        loading: "లోడ్ అవుతోంది…", route: "దారి", hsH: "హాట్‌స్పాట్ ఆన్‌లో ఉంచండి", hsP: "ట్రిప్ మొత్తం పర్సనల్ హాట్‌స్పాట్ ఆన్, మాక్సిమైజ్ కంపాటిబిలిటీ ఆన్.",
+        scrH: "ఈ స్క్రీన్ తెరిచి ఉంచండి", scrP: "BerryTwin Driver స్క్రీన్‌పై ఉన్నప్పుడే iPhone దారిని రికార్డ్ చేస్తుంది. ఫోన్‌కు చార్జర్ పెట్టండి.",
+        leave: "నా ట్రిప్ ముగించు", leaveQ: "మీ ట్రిప్ ముగించాలా? దారి రికార్డింగ్ ఆగిపోతుంది.", left: "మీరు ట్రిప్ నుంచి బయటకు వచ్చారు.",
+        trip: "ట్రిప్", berries: "బెర్రీలు", noBerries: "ఈ ట్రిప్‌లో బెర్రీలు లేవు.", synced: "సింక్ అయింది {t}", notSynced: "ఇంకా సింక్ కాలేదు", battery: "బ్యాటరీ {n}%", hsOk: "హాట్‌స్పాట్ సరే", hsLost: "హాట్‌స్పాట్ పోయింది", waiting: "వేచి ఉంది",
+        notRec: "రికార్డ్ కావడం లేదు", locBlocked: "లొకేషన్ ఆపివేయబడింది. సెట్టింగ్స్ → ప్రైవసీ → లొకేషన్ సర్వీసెస్ → Safari వెబ్‌సైట్స్ → యాప్ వాడుతున్నప్పుడు.", recording: "దారి రికార్డ్ అవుతోంది", waitGps: "GPS కోసం వేచి ఉంది", lastFix: "చివరి లొకేషన్ {t}", pending: "{n} పంపాల్సి ఉంది",
+        never: "ఎప్పుడూ లేదు", justNow: "ఇప్పుడే", minAgo: "{n} నిమి. క్రితం", hAgo: "{n} గం. క్రితం", ended: "ఈ ట్రిప్ ముగిసింది.", wrong: "ఏదో తప్పు జరిగింది ({n})", readAloud: "చదివి వినిపించు",
+        next: "తర్వాత", skip: "వదిలేయండి", start: "మొదలుపెట్టండి", stepOf: "{n} / {m}",
+        wt1t: "ట్రిప్‌లో చేరండి", wt1b: "యజమాని పంపిన 6 అక్షరాల ట్రిప్ కోడ్, మీ పేరు, మొబైల్ నంబర్ ఇవ్వండి, మీ భాష ఎంచుకోండి.",
+        wt2t: "లొకేషన్‌కు అనుమతి ఇవ్వండి", wt2b: "iPhone అడిగినప్పుడు “యాప్ వాడుతున్నప్పుడు అనుమతించు” నొక్కండి. యజమాని మ్యాప్‌లో ట్రక్‌ను చూస్తారు.",
+        wt3t: "యాప్ తెరిచి, హాట్‌స్పాట్ ఆన్‌లో ఉంచండి", wt3b: "ఈ స్క్రీన్ తెరిచి, ఫోన్ చార్జింగ్‌లో ఉంచండి. ట్రిప్ మొత్తం పర్సనల్ హాట్‌స్పాట్, మాక్సిమైజ్ కంపాటిబిలిటీ ఆన్‌లో ఉంచండి.",
+        wt4t: "బెర్రీలు", wt4b: "ట్రిప్ స్క్రీన్‌లో ప్రతి బెర్రీ కనిపిస్తుంది. పచ్చ “{ok}” అంటే అది మీ ఫోన్ ద్వారా డేటా పంపుతోంది.",
+        wt5t: "యజమాని మెసేజ్‌లు", wt5b: "యజమాని మెసేజ్‌లు మీ భాషలో చదివి వినిపిస్తాయి — ఒక్కసారి “{voice}” నొక్కండి. ఒక్క టాప్‌తో, టైప్ చేసి లేదా మైక్‌తో జవాబు ఇవ్వండి.",
+        wt6t: "ట్రిప్ ముగింపు", wt6b: "సరుకు అందించాక “{end}” నొక్కండి. దారి రికార్డింగ్ ఆగిపోతుంది.",
+        messages: "మెసేజ్‌లు", fromOwner: "యజమాని మెసేజ్", write: "జవాబు రాయండి…", send: "పంపండి", back: "వెనక్కి", none: "ఇంకా మెసేజ్‌లు లేవు. యజమాని మెసేజ్‌లు ఇక్కడ వస్తాయి, చదివి వినిపిస్తాయి.", newMsg: "యజమాని నుంచి కొత్త మెసేజ్ — తెరవడానికి నొక్కండి", voiceOn: "మెసేజ్‌లు చదివి వినిపించు", testVoice: "వాయిస్ ఆన్ చేయండి", micHint: "మాట్లాడి జవాబు ఇవ్వడానికి కీబోర్డ్‌లో మైక్ నొక్కండి.", translated: "అనువదించబడింది", original: "అసలు చూడండి", showTr: "అనువాదం చూడండి", read: "చదివారు", lang: "భాష", noVoice: "ఈ iPhone లో ఈ భాష వాయిస్ లేదు, కాబట్టి మామూలు వాయిస్‌లో చదువుతుంది.",
+        q: { ok: "సరే, అర్థమైంది", reached: "చేరుకున్నాను", traffic: "ట్రాఫిక్‌లో ఉన్నాను", delay: "ఆలస్యం అవుతోంది", stopped: "కాసేపు ఆగాను", problem: "బండిలో సమస్య ఉంది", call_me: "దయచేసి నాకు ఫోన్ చేయండి" } },
+  ta: { help: "உதவி", notIph: "இந்த ஆப் iPhone-க்கானது", notIphP: "iPhone-ல் Safari-யில் {url} திறக்கவும்.", notIphA: "Android-ல் BerryTwin Driver ஆப்பை இங்கே பெறுங்கள்:", dlPage: "பதிவிறக்கப் பக்கம்",
+        instH: "முகப்புத் திரையில் சேர்க்கவும்", instP: "பயணத்தில் இது சாதாரண ஆப் போலத் திறக்கும்.", inst1: "Safari-யின் கீழே பகிர் {icon} அழுத்தவும்.", inst2: "“முகப்புத் திரையில் சேர்” அழுத்தி, பிறகு “சேர்” அழுத்தவும்.", inst3: "முகப்புத் திரையிலிருந்து “BT Driver” திறக்கவும்.", instSkip: "Safari-யிலேயே தொடரவும்",
+        joinH: "உங்கள் பயணத்தில் சேருங்கள்", joinP: "உரிமையாளர் அனுப்பிய 6 எழுத்துக் குறியீட்டை டைப் செய்யவும்.", name: "உங்கள் பெயர்", namePh: "பெயர்", phone: "மொபைல் எண்", phonePh: "10 இலக்க மொபைல் எண்", joinBtn: "பயணத்தில் சேர்",
+        hsTip: "பெர்ரிகள் இணைய பர்சனல் ஹாட்ஸ்பாட்டை ஆன் செய்து, மேக்சிமைஸ் கம்பாட்டிபிலிட்டியை ஆன் செய்யவும்.", errPhone: "உரிமையாளர் உங்களை அழைக்க உங்கள் மொபைல் எண்ணை (10 இலக்கம்) உள்ளிடவும்.",
+        loading: "ஏற்றுகிறது…", route: "வழி", hsH: "ஹாட்ஸ்பாட்டை ஆனில் வையுங்கள்", hsP: "பயணம் முழுவதும் பர்சனல் ஹாட்ஸ்பாட் ஆன், மேக்சிமைஸ் கம்பாட்டிபிலிட்டி ஆன்.",
+        scrH: "இந்தத் திரையைத் திறந்து வையுங்கள்", scrP: "BerryTwin Driver திரையில் இருக்கும்போது மட்டுமே iPhone வழியைப் பதிவு செய்யும். போனை சார்ஜில் போடுங்கள்.",
+        leave: "என் பயணத்தை முடி", leaveQ: "உங்கள் பயணத்தை முடிக்கவா? வழிப் பதிவு நின்றுவிடும்.", left: "நீங்கள் பயணத்திலிருந்து விலகினீர்கள்.",
+        trip: "பயணம்", berries: "பெர்ரிகள்", noBerries: "இந்தப் பயணத்தில் பெர்ரிகள் இல்லை.", synced: "சிங்க் ஆனது {t}", notSynced: "இன்னும் சிங்க் ஆகவில்லை", battery: "பேட்டரி {n}%", hsOk: "ஹாட்ஸ்பாட் சரி", hsLost: "ஹாட்ஸ்பாட் இல்லை", waiting: "காத்திருக்கிறது",
+        notRec: "பதிவாகவில்லை", locBlocked: "இருப்பிடம் தடுக்கப்பட்டுள்ளது. அமைப்புகள் → தனியுரிமை → இருப்பிடச் சேவைகள் → Safari இணையதளங்கள் → ஆப் பயன்படுத்தும்போது.", recording: "வழி பதிவாகிறது", waitGps: "GPS-க்காக காத்திருக்கிறது", lastFix: "கடைசி இருப்பிடம் {t}", pending: "{n} அனுப்ப வேண்டியவை",
+        never: "ஒருபோதும் இல்லை", justNow: "இப்போதுதான்", minAgo: "{n} நிமி. முன்", hAgo: "{n} மணி. முன்", ended: "இந்தப் பயணம் முடிந்துவிட்டது.", wrong: "ஏதோ தவறு நடந்தது ({n})", readAloud: "படித்துக் காட்டு",
+        next: "அடுத்து", skip: "தவிர்", start: "தொடங்கு", stepOf: "{n} / {m}",
+        wt1t: "பயணத்தில் சேருங்கள்", wt1b: "உரிமையாளர் அனுப்பிய 6 எழுத்துப் பயணக் குறியீடு, உங்கள் பெயர், மொபைல் எண்ணை உள்ளிட்டு, உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்.",
+        wt2t: "இருப்பிட அனுமதி கொடுங்கள்", wt2b: "iPhone கேட்கும்போது “ஆப் பயன்படுத்தும்போது அனுமதி” அழுத்தவும். உரிமையாளர் வரைபடத்தில் லாரியைப் பார்ப்பார்.",
+        wt3t: "ஆப்பைத் திறந்து, ஹாட்ஸ்பாட்டை ஆனில் வையுங்கள்", wt3b: "இந்தத் திரையைத் திறந்தும் போனை சார்ஜிலும் வையுங்கள். பயணம் முழுவதும் பர்சனல் ஹாட்ஸ்பாட், மேக்சிமைஸ் கம்பாட்டிபிலிட்டி ஆனில் இருக்கட்டும்.",
+        wt4t: "பெர்ரிகள்", wt4b: "பயணத் திரையில் ஒவ்வொரு பெர்ரியும் தெரியும். பச்சை “{ok}” என்றால் அது உங்கள் போன் வழியாகத் தரவு அனுப்புகிறது.",
+        wt5t: "உரிமையாளரின் செய்திகள்", wt5b: "உரிமையாளரின் செய்திகள் உங்கள் மொழியில் படித்துக் காட்டப்படும் — ஒருமுறை “{voice}” அழுத்தவும். ஒரே தட்டில், டைப் செய்து அல்லது மைக்கில் பதில் சொல்லுங்கள்.",
+        wt6t: "பயண முடிவு", wt6b: "சரக்கை ஒப்படைத்ததும் “{end}” அழுத்தவும். வழிப் பதிவு நின்றுவிடும்.",
+        messages: "செய்திகள்", fromOwner: "உரிமையாளரின் செய்தி", write: "பதில் எழுதுங்கள்…", send: "அனுப்பு", back: "பின்", none: "இன்னும் செய்திகள் இல்லை. உரிமையாளரின் செய்திகள் இங்கே வரும், படித்துக் காட்டப்படும்.", newMsg: "உரிமையாளரின் புதிய செய்தி — திறக்க அழுத்தவும்", voiceOn: "செய்திகளைப் படித்துக் காட்டு", testVoice: "குரலை இயக்கு", micHint: "பேசி பதில் சொல்ல கீபோர்டில் மைக்கை அழுத்தவும்.", translated: "மொழிபெயர்க்கப்பட்டது", original: "மூலத்தைப் பார்", showTr: "மொழிபெயர்ப்பைப் பார்", read: "படித்தார்", lang: "மொழி", noVoice: "இந்த iPhone-ல் இந்த மொழிக் குரல் இல்லை, அதனால் வழக்கமான குரலில் படிக்கப்படும்.",
+        q: { ok: "சரி, புரிந்தது", reached: "வந்துவிட்டேன்", traffic: "டிராஃபிக்கில் மாட்டியிருக்கிறேன்", delay: "தாமதமாகிறது", stopped: "கொஞ்சம் நிறுத்தியிருக்கிறேன்", problem: "வண்டியில் பிரச்சனை", call_me: "தயவுசெய்து எனக்கு போன் செய்யுங்கள்" } },
+  gu: { help: "મદદ", notIph: "આ ઍપ iPhone માટે છે", notIphP: "iPhone પર Safari માં {url} ખોલો.", notIphA: "Android પર BerryTwin Driver ઍપ અહીંથી લો:", dlPage: "ડાઉનલોડ પેજ",
+        instH: "હોમ સ્ક્રીન પર ઉમેરો", instP: "જેથી મુસાફરીમાં તે સામાન્ય ઍપની જેમ ખૂલે.", inst1: "Safari માં નીચે શેર {icon} દબાવો.", inst2: "“હોમ સ્ક્રીન પર ઉમેરો” દબાવો, પછી “ઉમેરો”.", inst3: "હોમ સ્ક્રીન પરથી “BT Driver” ખોલો.", instSkip: "Safari માં જ ચાલુ રાખો",
+        joinH: "તમારી ટ્રિપમાં જોડાઓ", joinP: "માલિકે મોકલેલો 6 અક્ષરનો કોડ લખો.", name: "તમારું નામ", namePh: "નામ", phone: "મોબાઇલ નંબર", phonePh: "10 આંકડાનો મોબાઇલ નંબર", joinBtn: "ટ્રિપમાં જોડાઓ",
+        hsTip: "પર્સનલ હોટસ્પોટ ચાલુ કરો અને મેક્સિમાઇઝ કમ્પેટિબિલિટી ચાલુ કરો, જેથી બેરી જોડાઈ શકે.", errPhone: "તમારો મોબાઇલ નંબર (10 આંકડા) લખો, જેથી માલિક તમને ફોન કરી શકે.",
+        loading: "લોડ થઈ રહ્યું છે…", route: "રસ્તો", hsH: "હોટસ્પોટ ચાલુ રાખો", hsP: "આખી ટ્રિપ દરમિયાન પર્સનલ હોટસ્પોટ ચાલુ, મેક્સિમાઇઝ કમ્પેટિબિલિટી ચાલુ.",
+        scrH: "આ સ્ક્રીન ખુલ્લી રાખો", scrP: "BerryTwin Driver સ્ક્રીન પર ખુલ્લું હોય ત્યારે જ iPhone રસ્તો રેકોર્ડ કરે છે. ફોન ચાર્જિંગમાં રાખો.",
+        leave: "મારી ટ્રિપ પૂરી કરો", leaveQ: "તમારી ટ્રિપ પૂરી કરવી છે? રસ્તાનું રેકોર્ડિંગ બંધ થશે.", left: "તમે ટ્રિપ છોડી દીધી.",
+        trip: "ટ્રિપ", berries: "બેરી", noBerries: "આ ટ્રિપમાં કોઈ બેરી નથી.", synced: "સિંક થયું {t}", notSynced: "હજી સિંક નથી થયું", battery: "બૅટરી {n}%", hsOk: "હોટસ્પોટ બરાબર", hsLost: "હોટસ્પોટ તૂટ્યો", waiting: "રાહ જુએ છે",
+        notRec: "રેકોર્ડ નથી થતું", locBlocked: "લોકેશન બંધ છે. સેટિંગ્સ → પ્રાઇવસી → લોકેશન સર્વિસિસ → Safari વેબસાઇટ્સ → ઍપ વાપરતી વખતે.", recording: "રસ્તો રેકોર્ડ થાય છે", waitGps: "GPS ની રાહ", lastFix: "છેલ્લું લોકેશન {t}", pending: "{n} મોકલવાના બાકી",
+        never: "ક્યારેય નહીં", justNow: "હમણાં જ", minAgo: "{n} મિનિટ પહેલાં", hAgo: "{n} કલાક પહેલાં", ended: "આ ટ્રિપ પૂરી થઈ ગઈ છે.", wrong: "કંઈક ખોટું થયું ({n})", readAloud: "વાંચીને સંભળાવો",
+        next: "આગળ", skip: "છોડો", start: "શરૂ કરો", stepOf: "{n} / {m}",
+        wt1t: "ટ્રિપમાં જોડાઓ", wt1b: "માલિકે મોકલેલો 6 અક્ષરનો ટ્રિપ કોડ, તમારું નામ અને મોબાઇલ નંબર લખો, અને તમારી ભાષા પસંદ કરો.",
+        wt2t: "લોકેશનની પરવાનગી આપો", wt2b: "iPhone પૂછે ત્યારે “ઍપ વાપરતી વખતે મંજૂરી આપો” દબાવો. માલિક નકશા પર ટ્રક જુએ છે.",
+        wt3t: "ઍપ ખુલ્લી રાખો, હોટસ્પોટ ચાલુ રાખો", wt3b: "આ સ્ક્રીન ખુલ્લી અને ફોન ચાર્જિંગમાં રાખો. આખી ટ્રિપમાં પર્સનલ હોટસ્પોટ અને મેક્સિમાઇઝ કમ્પેટિબિલિટી ચાલુ રાખો.",
+        wt4t: "બેરી", wt4b: "ટ્રિપ સ્ક્રીન પર દરેક બેરી દેખાય છે. લીલું “{ok}” એટલે તે તમારા ફોનથી ડેટા મોકલે છે.",
+        wt5t: "માલિકના સંદેશા", wt5b: "માલિકના સંદેશા તમારી ભાષામાં વાંચીને સંભળાવાય છે — એક વાર “{voice}” દબાવો. એક ટૅપથી, લખીને કે માઇકથી જવાબ આપો.",
+        wt6t: "ટ્રિપનો અંત", wt6b: "માલ પહોંચાડ્યા પછી “{end}” દબાવો. રસ્તાનું રેકોર્ડિંગ બંધ થશે.",
+        messages: "સંદેશા", fromOwner: "માલિકનો સંદેશ", write: "જવાબ લખો…", send: "મોકલો", back: "પાછા", none: "હજી કોઈ સંદેશ નથી. માલિકના સંદેશા અહીં આવશે અને વાંચીને સંભળાવાશે.", newMsg: "માલિકનો નવો સંદેશ — ખોલવા દબાવો", voiceOn: "સંદેશા વાંચીને સંભળાવો", testVoice: "અવાજ ચાલુ કરો", micHint: "બોલીને જવાબ આપવા કીબોર્ડનું માઇક દબાવો.", translated: "અનુવાદ થયેલ", original: "મૂળ જુઓ", showTr: "અનુવાદ જુઓ", read: "વાંચ્યું", lang: "ભાષા", noVoice: "આ iPhone માં આ ભાષાનો અવાજ નથી, તેથી સામાન્ય અવાજમાં વાંચાશે.",
         q: { ok: "બરાબર, સમજાઈ ગયું", reached: "પહોંચી ગયો", traffic: "ટ્રાફિકમાં ફસાયો છું", delay: "મોડું થઈ રહ્યું છે", stopped: "થોડી વાર રોકાયો છું", problem: "ગાડીમાં તકલીફ છે", call_me: "મહેરબાની કરીને ફોન કરો" } },
-  mr: { messages: "संदेश", fromOwner: "मालकाचा संदेश", write: "उत्तर लिहा…", send: "पाठवा", back: "मागे", none: "अजून कोणताही संदेश नाही. मालकाचे संदेश इथे येतील आणि वाचून दाखवले जातील.", newMsg: "मालकाचा नवीन संदेश — उघडण्यासाठी दाबा", voiceOn: "संदेश वाचून दाखवा", testVoice: "आवाज सुरू करा", micHint: "बोलून उत्तर देण्यासाठी कीबोर्डवरील माइक दाबा.", translated: "अनुवादित", original: "मूळ पहा", showTr: "अनुवाद पहा", read: "वाचले", lang: "भाषा", noVoice: "या iPhone मध्ये या भाषेचा आवाज नाही, म्हणून सामान्य आवाजात वाचले जाईल.",
-        q: { ok: "ठीक आहे, समजले", reached: "पोहोचलो", traffic: "ट्रॅफिकमध्ये अडकलो आहे", delay: "उशीर होत आहे", stopped: "थोडा वेळ थांबलो आहे", problem: "गाडीत अडचण आहे", call_me: "कृपया मला फोन करा" } }
+  ur: { help: "مدد", notIph: "یہ ایپ iPhone کے لیے ہے", notIphP: "iPhone پر Safari میں {url} کھولیں۔", notIphA: "Android پر BerryTwin Driver ایپ یہاں سے لیں:", dlPage: "ڈاؤن لوڈ پیج",
+        instH: "ہوم اسکرین پر شامل کریں", instP: "تاکہ سفر میں یہ عام ایپ کی طرح کھلے۔", inst1: "Safari میں نیچے شیئر {icon} دبائیں۔", inst2: "“ہوم اسکرین پر شامل کریں” دبائیں، پھر “شامل کریں”۔", inst3: "ہوم اسکرین سے “BT Driver” کھولیں۔", instSkip: "Safari میں ہی چلائیں",
+        joinH: "اپنے ٹرپ میں شامل ہوں", joinP: "مالک کا بھیجا ہوا 6 حرفی کوڈ لکھیں۔", name: "آپ کا نام", namePh: "نام", phone: "موبائل نمبر", phonePh: "10 ہندسوں کا موبائل نمبر", joinBtn: "ٹرپ میں شامل ہوں",
+        hsTip: "اپنا پرسنل ہاٹ اسپاٹ چالو کریں اور میکسیمائز کمپیٹیبلٹی چالو کریں تاکہ بیریاں جڑ سکیں۔", errPhone: "اپنا موبائل نمبر (10 ہندسے) ڈالیں تاکہ مالک آپ کو فون کر سکے۔",
+        loading: "لوڈ ہو رہا ہے…", route: "راستہ", hsH: "ہاٹ اسپاٹ چالو رکھیں", hsP: "پورے ٹرپ میں پرسنل ہاٹ اسپاٹ چالو، میکسیمائز کمپیٹیبلٹی چالو۔",
+        scrH: "یہ اسکرین کھلی رکھیں", scrP: "iPhone راستہ صرف تب ریکارڈ کرتا ہے جب BerryTwin Driver اسکرین پر کھلا ہو۔ فون چارجنگ پر لگائیں۔",
+        leave: "میرا ٹرپ ختم کریں", leaveQ: "کیا اپنا ٹرپ ختم کرنا ہے؟ راستہ ریکارڈ ہونا بند ہو جائے گا۔", left: "آپ نے ٹرپ چھوڑ دیا۔",
+        trip: "ٹرپ", berries: "بیریاں", noBerries: "اس ٹرپ میں کوئی بیری نہیں۔", synced: "سنک ہوا {t}", notSynced: "ابھی سنک نہیں ہوا", battery: "بیٹری {n}%", hsOk: "ہاٹ اسپاٹ ٹھیک", hsLost: "ہاٹ اسپاٹ ٹوٹ گیا", waiting: "انتظار",
+        notRec: "ریکارڈ نہیں ہو رہا", locBlocked: "لوکیشن بند ہے۔ سیٹنگز ← پرائیویسی ← لوکیشن سروسز ← Safari ویب سائٹس ← ایپ چلاتے وقت۔", recording: "راستہ ریکارڈ ہو رہا ہے", waitGps: "GPS کا انتظار", lastFix: "آخری لوکیشن {t}", pending: "{n} بھیجنا باقی",
+        never: "کبھی نہیں", justNow: "ابھی", minAgo: "{n} منٹ پہلے", hAgo: "{n} گھنٹے پہلے", ended: "یہ ٹرپ ختم ہو چکا ہے۔", wrong: "کچھ گڑبڑ ہو گئی ({n})", readAloud: "پڑھ کر سنائیں",
+        next: "آگے", skip: "چھوڑیں", start: "شروع کریں", stepOf: "{n} / {m}",
+        wt1t: "ٹرپ میں شامل ہوں", wt1b: "مالک کا بھیجا ہوا 6 حرفی ٹرپ کوڈ، اپنا نام اور موبائل نمبر ڈالیں، اور اپنی زبان چنیں۔",
+        wt2t: "لوکیشن کی اجازت دیں", wt2b: "جب iPhone پوچھے تو “ایپ چلاتے وقت اجازت دیں” دبائیں۔ مالک نقشے پر ٹرک دیکھتا ہے۔",
+        wt3t: "ایپ کھلی رکھیں، ہاٹ اسپاٹ چالو رکھیں", wt3b: "یہ اسکرین کھلی اور فون چارجنگ پر رکھیں۔ پورے ٹرپ میں پرسنل ہاٹ اسپاٹ اور میکسیمائز کمپیٹیبلٹی چالو رکھیں۔",
+        wt4t: "بیریاں", wt4b: "ٹرپ اسکرین پر ہر بیری نظر آتی ہے۔ سبز “{ok}” کا مطلب ہے وہ آپ کے فون سے ڈیٹا بھیج رہی ہے۔",
+        wt5t: "مالک کے پیغامات", wt5b: "مالک کے پیغامات آپ کی زبان میں پڑھ کر سنائے جاتے ہیں — ایک بار “{voice}” دبائیں۔ ایک ٹیپ سے، لکھ کر یا مائیک سے جواب دیں۔",
+        wt6t: "ٹرپ کا اختتام", wt6b: "مال پہنچانے کے بعد “{end}” دبائیں۔ راستہ ریکارڈ ہونا بند ہو جائے گا۔",
+        messages: "پیغامات", fromOwner: "مالک کا پیغام", write: "جواب لکھیں…", send: "بھیجیں", back: "واپس", none: "ابھی کوئی پیغام نہیں۔ مالک کے پیغامات یہاں آئیں گے اور پڑھ کر سنائے جائیں گے۔", newMsg: "مالک کا نیا پیغام — کھولنے کے لیے دبائیں", voiceOn: "پیغامات پڑھ کر سنائیں", testVoice: "آواز چالو کریں", micHint: "بول کر جواب دینے کے لیے کی بورڈ کا مائیک دبائیں۔", translated: "ترجمہ شدہ", original: "اصل دیکھیں", showTr: "ترجمہ دیکھیں", read: "پڑھ لیا", lang: "زبان", noVoice: "اس iPhone میں اس زبان کی آواز نہیں ہے، اس لیے عام آواز میں پڑھا جائے گا۔",
+        q: { ok: "ٹھیک ہے، سمجھ گیا", reached: "پہنچ گیا", traffic: "ٹریفک میں پھنسا ہوں", delay: "دیر ہو رہی ہے", stopped: "تھوڑی دیر رکا ہوں", problem: "گاڑی میں مسئلہ ہے", call_me: "براہ کرم مجھے فون کریں" } },
+  kn: { help: "ಸಹಾಯ", notIph: "ಈ ಆ್ಯಪ್ iPhone ಗಾಗಿ", notIphP: "iPhone ನಲ್ಲಿ Safari ಯಲ್ಲಿ {url} ತೆರೆಯಿರಿ.", notIphA: "Android ನಲ್ಲಿ BerryTwin Driver ಆ್ಯಪ್ ಇಲ್ಲಿಂದ ಪಡೆಯಿರಿ:", dlPage: "ಡೌನ್‌ಲೋಡ್ ಪುಟ",
+        instH: "ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ", instP: "ಪ್ರಯಾಣದಲ್ಲಿ ಇದು ಸಾಮಾನ್ಯ ಆ್ಯಪ್‌ನಂತೆ ತೆರೆಯುತ್ತದೆ.", inst1: "Safari ಕೆಳಗೆ ಶೇರ್ {icon} ಒತ್ತಿ.", inst2: "“ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ” ಒತ್ತಿ, ನಂತರ “ಸೇರಿಸಿ”.", inst3: "ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಿಂದ “BT Driver” ತೆರೆಯಿರಿ.", instSkip: "Safari ಯಲ್ಲೇ ಮುಂದುವರಿಸಿ",
+        joinH: "ನಿಮ್ಮ ಟ್ರಿಪ್‌ಗೆ ಸೇರಿ", joinP: "ಮಾಲೀಕರು ಕಳಿಸಿದ 6 ಅಕ್ಷರದ ಕೋಡ್ ಟೈಪ್ ಮಾಡಿ.", name: "ನಿಮ್ಮ ಹೆಸರು", namePh: "ಹೆಸರು", phone: "ಮೊಬೈಲ್ ನಂಬರ್", phonePh: "10 ಅಂಕಿಯ ಮೊಬೈಲ್ ನಂಬರ್", joinBtn: "ಟ್ರಿಪ್‌ಗೆ ಸೇರಿ",
+        hsTip: "ಬೆರ್ರಿಗಳು ಸಂಪರ್ಕಿಸಲು ಪರ್ಸನಲ್ ಹಾಟ್‌ಸ್ಪಾಟ್ ಆನ್ ಮಾಡಿ, ಮ್ಯಾಕ್ಸಿಮೈಸ್ ಕಂಪ್ಯಾಟಿಬಿಲಿಟಿ ಆನ್ ಮಾಡಿ.", errPhone: "ಮಾಲೀಕರು ನಿಮಗೆ ಫೋನ್ ಮಾಡಲು ನಿಮ್ಮ ಮೊಬೈಲ್ ನಂಬರ್ (10 ಅಂಕಿ) ಹಾಕಿ.",
+        loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", route: "ದಾರಿ", hsH: "ಹಾಟ್‌ಸ್ಪಾಟ್ ಆನ್ ಇಡಿ", hsP: "ಟ್ರಿಪ್ ಪೂರ್ತಿ ಪರ್ಸನಲ್ ಹಾಟ್‌ಸ್ಪಾಟ್ ಆನ್, ಮ್ಯಾಕ್ಸಿಮೈಸ್ ಕಂಪ್ಯಾಟಿಬಿಲಿಟಿ ಆನ್.",
+        scrH: "ಈ ಸ್ಕ್ರೀನ್ ತೆರೆದಿಡಿ", scrP: "BerryTwin Driver ಸ್ಕ್ರೀನ್ ಮೇಲೆ ಇದ್ದಾಗ ಮಾತ್ರ iPhone ದಾರಿ ದಾಖಲಿಸುತ್ತದೆ. ಫೋನ್ ಚಾರ್ಜ್‌ಗೆ ಹಾಕಿ.",
+        leave: "ನನ್ನ ಟ್ರಿಪ್ ಮುಗಿಸಿ", leaveQ: "ನಿಮ್ಮ ಟ್ರಿಪ್ ಮುಗಿಸಬೇಕೆ? ದಾರಿ ದಾಖಲಾತಿ ನಿಲ್ಲುತ್ತದೆ.", left: "ನೀವು ಟ್ರಿಪ್ ಬಿಟ್ಟಿದ್ದೀರಿ.",
+        trip: "ಟ್ರಿಪ್", berries: "ಬೆರ್ರಿಗಳು", noBerries: "ಈ ಟ್ರಿಪ್‌ನಲ್ಲಿ ಬೆರ್ರಿಗಳಿಲ್ಲ.", synced: "ಸಿಂಕ್ ಆಯಿತು {t}", notSynced: "ಇನ್ನೂ ಸಿಂಕ್ ಆಗಿಲ್ಲ", battery: "ಬ್ಯಾಟರಿ {n}%", hsOk: "ಹಾಟ್‌ಸ್ಪಾಟ್ ಸರಿ", hsLost: "ಹಾಟ್‌ಸ್ಪಾಟ್ ಇಲ್ಲ", waiting: "ಕಾಯುತ್ತಿದೆ",
+        notRec: "ದಾಖಲಾಗುತ್ತಿಲ್ಲ", locBlocked: "ಲೊಕೇಶನ್ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. ಸೆಟ್ಟಿಂಗ್ಸ್ → ಪ್ರೈವಸಿ → ಲೊಕೇಶನ್ ಸರ್ವೀಸಸ್ → Safari ವೆಬ್‌ಸೈಟ್ಸ್ → ಆ್ಯಪ್ ಬಳಸುವಾಗ.", recording: "ದಾರಿ ದಾಖಲಾಗುತ್ತಿದೆ", waitGps: "GPS ಗಾಗಿ ಕಾಯುತ್ತಿದೆ", lastFix: "ಕೊನೆಯ ಲೊಕೇಶನ್ {t}", pending: "{n} ಕಳಿಸಲು ಬಾಕಿ",
+        never: "ಎಂದೂ ಇಲ್ಲ", justNow: "ಈಗಷ್ಟೇ", minAgo: "{n} ನಿಮಿಷ ಹಿಂದೆ", hAgo: "{n} ಗಂಟೆ ಹಿಂದೆ", ended: "ಈ ಟ್ರಿಪ್ ಮುಗಿದಿದೆ.", wrong: "ಏನೋ ತಪ್ಪಾಗಿದೆ ({n})", readAloud: "ಓದಿ ಹೇಳು",
+        next: "ಮುಂದೆ", skip: "ಬಿಡಿ", start: "ಶುರು ಮಾಡಿ", stepOf: "{n} / {m}",
+        wt1t: "ಟ್ರಿಪ್‌ಗೆ ಸೇರಿ", wt1b: "ಮಾಲೀಕರು ಕಳಿಸಿದ 6 ಅಕ್ಷರದ ಟ್ರಿಪ್ ಕೋಡ್, ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಮೊಬೈಲ್ ನಂಬರ್ ಹಾಕಿ, ನಿಮ್ಮ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ.",
+        wt2t: "ಲೊಕೇಶನ್‌ಗೆ ಅನುಮತಿ ಕೊಡಿ", wt2b: "iPhone ಕೇಳಿದಾಗ “ಆ್ಯಪ್ ಬಳಸುವಾಗ ಅನುಮತಿಸಿ” ಒತ್ತಿ. ಮಾಲೀಕರು ನಕ್ಷೆಯಲ್ಲಿ ಲಾರಿ ನೋಡುತ್ತಾರೆ.",
+        wt3t: "ಆ್ಯಪ್ ತೆರೆದಿಡಿ, ಹಾಟ್‌ಸ್ಪಾಟ್ ಆನ್ ಇಡಿ", wt3b: "ಈ ಸ್ಕ್ರೀನ್ ತೆರೆದಿಡಿ, ಫೋನ್ ಚಾರ್ಜ್‌ನಲ್ಲಿಡಿ. ಟ್ರಿಪ್ ಪೂರ್ತಿ ಪರ್ಸನಲ್ ಹಾಟ್‌ಸ್ಪಾಟ್ ಮತ್ತು ಮ್ಯಾಕ್ಸಿಮೈಸ್ ಕಂಪ್ಯಾಟಿಬಿಲಿಟಿ ಆನ್ ಇಡಿ.",
+        wt4t: "ಬೆರ್ರಿಗಳು", wt4b: "ಟ್ರಿಪ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ಪ್ರತಿ ಬೆರ್ರಿ ಕಾಣುತ್ತದೆ. ಹಸಿರು “{ok}” ಅಂದರೆ ಅದು ನಿಮ್ಮ ಫೋನ್ ಮೂಲಕ ಡೇಟಾ ಕಳಿಸುತ್ತಿದೆ.",
+        wt5t: "ಮಾಲೀಕರ ಸಂದೇಶಗಳು", wt5b: "ಮಾಲೀಕರ ಸಂದೇಶಗಳನ್ನು ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಓದಿ ಹೇಳಲಾಗುತ್ತದೆ — ಒಮ್ಮೆ “{voice}” ಒತ್ತಿ. ಒಂದೇ ಟ್ಯಾಪ್‌ನಲ್ಲಿ, ಟೈಪ್ ಮಾಡಿ ಅಥವಾ ಮೈಕ್‌ನಿಂದ ಉತ್ತರಿಸಿ.",
+        wt6t: "ಟ್ರಿಪ್ ಮುಕ್ತಾಯ", wt6b: "ಸರಕು ತಲುಪಿಸಿದ ಮೇಲೆ “{end}” ಒತ್ತಿ. ದಾರಿ ದಾಖಲಾತಿ ನಿಲ್ಲುತ್ತದೆ.",
+        messages: "ಸಂದೇಶಗಳು", fromOwner: "ಮಾಲೀಕರ ಸಂದೇಶ", write: "ಉತ್ತರ ಬರೆಯಿರಿ…", send: "ಕಳಿಸಿ", back: "ಹಿಂದೆ", none: "ಇನ್ನೂ ಸಂದೇಶಗಳಿಲ್ಲ. ಮಾಲೀಕರ ಸಂದೇಶಗಳು ಇಲ್ಲಿ ಬರುತ್ತವೆ ಮತ್ತು ಓದಿ ಹೇಳಲಾಗುತ್ತದೆ.", newMsg: "ಮಾಲೀಕರಿಂದ ಹೊಸ ಸಂದೇಶ — ತೆರೆಯಲು ಒತ್ತಿ", voiceOn: "ಸಂದೇಶಗಳನ್ನು ಓದಿ ಹೇಳು", testVoice: "ಧ್ವನಿ ಆನ್ ಮಾಡಿ", micHint: "ಮಾತನಾಡಿ ಉತ್ತರಿಸಲು ಕೀಬೋರ್ಡ್‌ನ ಮೈಕ್ ಒತ್ತಿ.", translated: "ಅನುವಾದಿಸಲಾಗಿದೆ", original: "ಮೂಲ ನೋಡಿ", showTr: "ಅನುವಾದ ನೋಡಿ", read: "ಓದಿದ್ದಾರೆ", lang: "ಭಾಷೆ", noVoice: "ಈ iPhone ನಲ್ಲಿ ಈ ಭಾಷೆಯ ಧ್ವನಿ ಇಲ್ಲ, ಆದ್ದರಿಂದ ಸಾಮಾನ್ಯ ಧ್ವನಿಯಲ್ಲಿ ಓದಲಾಗುತ್ತದೆ.",
+        q: { ok: "ಸರಿ, ಅರ್ಥವಾಯಿತು", reached: "ತಲುಪಿದೆ", traffic: "ಟ್ರಾಫಿಕ್‌ನಲ್ಲಿ ಸಿಕ್ಕಿಕೊಂಡಿದ್ದೇನೆ", delay: "ತಡವಾಗುತ್ತಿದೆ", stopped: "ಸ್ವಲ್ಪ ನಿಲ್ಲಿಸಿದ್ದೇನೆ", problem: "ಗಾಡಿಯಲ್ಲಿ ತೊಂದರೆ ಇದೆ", call_me: "ದಯವಿಟ್ಟು ನನಗೆ ಫೋನ್ ಮಾಡಿ" } },
+  or: { help: "ସାହାଯ୍ୟ", notIph: "ଏହି ଆପ୍ iPhone ପାଇଁ", notIphP: "iPhone ରେ Safari ରେ {url} ଖୋଲନ୍ତୁ।", notIphA: "Android ରେ BerryTwin Driver ଆପ୍ ଏଠାରୁ ନିଅନ୍ତୁ:", dlPage: "ଡାଉନଲୋଡ ପେଜ",
+        instH: "ହୋମ ସ୍କ୍ରିନରେ ଯୋଡନ୍ତୁ", instP: "ଯାତ୍ରା ସମୟରେ ଏହା ସାଧାରଣ ଆପ୍ ପରି ଖୋଲିବ।", inst1: "Safari ତଳେ ସେୟାର {icon} ଦବାନ୍ତୁ।", inst2: "“ହୋମ ସ୍କ୍ରିନରେ ଯୋଡନ୍ତୁ” ଦବାନ୍ତୁ, ତା’ପରେ “ଯୋଡନ୍ତୁ”।", inst3: "ହୋମ ସ୍କ୍ରିନରୁ “BT Driver” ଖୋଲନ୍ତୁ।", instSkip: "Safari ରେ ହିଁ ଚାଲୁ ରଖନ୍ତୁ",
+        joinH: "ଆପଣଙ୍କ ଟ୍ରିପରେ ଯୋଗ ଦିଅନ୍ତୁ", joinP: "ମାଲିକ ପଠାଇଥିବା 6 ଅକ୍ଷରର କୋଡ ଲେଖନ୍ତୁ।", name: "ଆପଣଙ୍କ ନାମ", namePh: "ନାମ", phone: "ମୋବାଇଲ ନମ୍ବର", phonePh: "10 ଅଙ୍କର ମୋବାଇଲ ନମ୍ବର", joinBtn: "ଟ୍ରିପରେ ଯୋଗ ଦିଅନ୍ତୁ",
+        hsTip: "ବେରି ଯୋଡି ହେବା ପାଇଁ ପର୍ସନାଲ ହଟସ୍ପଟ ଚାଲୁ କରନ୍ତୁ ଏବଂ ମାକ୍ସିମାଇଜ କମ୍ପାଟିବିଲିଟି ଚାଲୁ କରନ୍ତୁ।", errPhone: "ମାଲିକ ଆପଣଙ୍କୁ ଫୋନ କରିପାରିବା ପାଇଁ ଆପଣଙ୍କ ମୋବାଇଲ ନମ୍ବର (10 ଅଙ୍କ) ଦିଅନ୍ତୁ।",
+        loading: "ଲୋଡ ହେଉଛି…", route: "ରାସ୍ତା", hsH: "ହଟସ୍ପଟ ଚାଲୁ ରଖନ୍ତୁ", hsP: "ପୁରା ଟ୍ରିପରେ ପର୍ସନାଲ ହଟସ୍ପଟ ଚାଲୁ, ମାକ୍ସିମାଇଜ କମ୍ପାଟିବିଲିଟି ଚାଲୁ।",
+        scrH: "ଏହି ସ୍କ୍ରିନ ଖୋଲା ରଖନ୍ତୁ", scrP: "BerryTwin Driver ସ୍କ୍ରିନରେ ଖୋଲା ଥିଲେ ହିଁ iPhone ରାସ୍ତା ରେକର୍ଡ କରେ। ଫୋନ ଚାର୍ଜରେ ଲଗାନ୍ତୁ।",
+        leave: "ମୋ ଟ୍ରିପ ଶେଷ କରନ୍ତୁ", leaveQ: "ଆପଣଙ୍କ ଟ୍ରିପ ଶେଷ କରିବେ? ରାସ୍ତା ରେକର୍ଡିଂ ବନ୍ଦ ହେବ।", left: "ଆପଣ ଟ୍ରିପ ଛାଡିଦେଲେ।",
+        trip: "ଟ୍ରିପ", berries: "ବେରି", noBerries: "ଏହି ଟ୍ରିପରେ କୌଣସି ବେରି ନାହିଁ।", synced: "ସିଙ୍କ ହେଲା {t}", notSynced: "ଏପର୍ଯ୍ୟନ୍ତ ସିଙ୍କ ହୋଇନାହିଁ", battery: "ବ୍ୟାଟେରୀ {n}%", hsOk: "ହଟସ୍ପଟ ଠିକ", hsLost: "ହଟସ୍ପଟ ନାହିଁ", waiting: "ଅପେକ୍ଷା",
+        notRec: "ରେକର୍ଡ ହେଉନାହିଁ", locBlocked: "ଲୋକେସନ ବନ୍ଦ ଅଛି। ସେଟିଂସ → ପ୍ରାଇଭେସି → ଲୋକେସନ ସର୍ଭିସେସ → Safari ୱେବସାଇଟ → ଆପ୍ ବ୍ୟବହାର ସମୟରେ।", recording: "ରାସ୍ତା ରେକର୍ଡ ହେଉଛି", waitGps: "GPS ପାଇଁ ଅପେକ୍ଷା", lastFix: "ଶେଷ ଲୋକେସନ {t}", pending: "{n} ପଠାଇବା ବାକି",
+        never: "କେବେ ନୁହେଁ", justNow: "ଏବେ", minAgo: "{n} ମିନିଟ ଆଗରୁ", hAgo: "{n} ଘଣ୍ଟା ଆଗରୁ", ended: "ଏହି ଟ୍ରିପ ଶେଷ ହୋଇଯାଇଛି।", wrong: "କିଛି ଭୁଲ ହେଲା ({n})", readAloud: "ପଢି ଶୁଣାନ୍ତୁ",
+        next: "ଆଗକୁ", skip: "ଛାଡନ୍ତୁ", start: "ଆରମ୍ଭ କରନ୍ତୁ", stepOf: "{n} / {m}",
+        wt1t: "ଟ୍ରିପରେ ଯୋଗ ଦିଅନ୍ତୁ", wt1b: "ମାଲିକ ପଠାଇଥିବା 6 ଅକ୍ଷରର ଟ୍ରିପ କୋଡ, ଆପଣଙ୍କ ନାମ ଓ ମୋବାଇଲ ନମ୍ବର ଦିଅନ୍ତୁ, ଏବଂ ଆପଣଙ୍କ ଭାଷା ବାଛନ୍ତୁ।",
+        wt2t: "ଲୋକେସନ ଅନୁମତି ଦିଅନ୍ତୁ", wt2b: "iPhone ପଚାରିଲେ “ଆପ୍ ବ୍ୟବହାର ସମୟରେ ଅନୁମତି ଦିଅନ୍ତୁ” ଦବାନ୍ତୁ। ମାଲିକ ମାନଚିତ୍ରରେ ଟ୍ରକ ଦେଖନ୍ତି।",
+        wt3t: "ଆପ୍ ଖୋଲା ରଖନ୍ତୁ, ହଟସ୍ପଟ ଚାଲୁ ରଖନ୍ତୁ", wt3b: "ଏହି ସ୍କ୍ରିନ ଖୋଲା ଓ ଫୋନ ଚାର୍ଜରେ ରଖନ୍ତୁ। ପୁରା ଟ୍ରିପରେ ପର୍ସନାଲ ହଟସ୍ପଟ ଓ ମାକ୍ସିମାଇଜ କମ୍ପାଟିବିଲିଟି ଚାଲୁ ରଖନ୍ତୁ।",
+        wt4t: "ବେରି", wt4b: "ଟ୍ରିପ ସ୍କ୍ରିନରେ ପ୍ରତି ବେରି ଦେଖାଯାଏ। ସବୁଜ “{ok}” ଅର୍ଥ ଏହା ଆପଣଙ୍କ ଫୋନ ଦେଇ ଡାଟା ପଠାଉଛି।",
+        wt5t: "ମାଲିକଙ୍କ ମେସେଜ", wt5b: "ମାଲିକଙ୍କ ମେସେଜ ଆପଣଙ୍କ ଭାଷାରେ ପଢି ଶୁଣାଯାଏ — ଥରେ “{voice}” ଦବାନ୍ତୁ। ଗୋଟିଏ ଟାପରେ, ଲେଖି କିମ୍ବା ମାଇକରେ ଉତ୍ତର ଦିଅନ୍ତୁ।",
+        wt6t: "ଟ୍ରିପ ଶେଷ", wt6b: "ମାଲ ପହଞ୍ଚାଇବା ପରେ “{end}” ଦବାନ୍ତୁ। ରାସ୍ତା ରେକର୍ଡିଂ ବନ୍ଦ ହେବ।",
+        messages: "ମେସେଜ", fromOwner: "ମାଲିକଙ୍କ ମେସେଜ", write: "ଉତ୍ତର ଲେଖନ୍ତୁ…", send: "ପଠାନ୍ତୁ", back: "ପଛକୁ", none: "ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ମେସେଜ ନାହିଁ। ମାଲିକଙ୍କ ମେସେଜ ଏଠାରେ ଆସିବ ଏବଂ ପଢି ଶୁଣାଯିବ।", newMsg: "ମାଲିକଙ୍କ ନୂଆ ମେସେଜ — ଖୋଲିବାକୁ ଦବାନ୍ତୁ", voiceOn: "ମେସେଜ ପଢି ଶୁଣାନ୍ତୁ", testVoice: "ସ୍ୱର ଚାଲୁ କରନ୍ତୁ", micHint: "କହି ଉତ୍ତର ଦେବାକୁ କିବୋର୍ଡର ମାଇକ ଦବାନ୍ତୁ।", translated: "ଅନୁବାଦିତ", original: "ମୂଳ ଦେଖନ୍ତୁ", showTr: "ଅନୁବାଦ ଦେଖନ୍ତୁ", read: "ପଢିଲେ", lang: "ଭାଷା", noVoice: "ଏହି iPhone ରେ ଏହି ଭାଷାର ସ୍ୱର ନାହିଁ, ତେଣୁ ସାଧାରଣ ସ୍ୱରରେ ପଢାଯିବ।",
+        q: { ok: "ଠିକ ଅଛି, ବୁଝିଲି", reached: "ପହଞ୍ଚିଗଲି", traffic: "ଟ୍ରାଫିକରେ ଅଟକିଛି", delay: "ଡେରି ହେଉଛି", stopped: "ଟିକେ ରହିଛି", problem: "ଗାଡିରେ ସମସ୍ୟା ଅଛି", call_me: "ଦୟାକରି ମୋତେ ଫୋନ କରନ୍ତୁ" } },
+  ml: { help: "സഹായം", notIph: "ഈ ആപ്പ് iPhone-ന് വേണ്ടിയാണ്", notIphP: "iPhone-ൽ Safari-യിൽ {url} തുറക്കുക.", notIphA: "Android-ൽ BerryTwin Driver ആപ്പ് ഇവിടെ നിന്ന് എടുക്കുക:", dlPage: "ഡൗൺലോഡ് പേജ്",
+        instH: "ഹോം സ്ക്രീനിൽ ചേർക്കുക", instP: "യാത്രയിൽ ഇത് സാധാരണ ആപ്പ് പോലെ തുറക്കും.", inst1: "Safari-യുടെ താഴെ ഷെയർ {icon} അമർത്തുക.", inst2: "“ഹോം സ്ക്രീനിൽ ചേർക്കുക” അമർത്തി, പിന്നെ “ചേർക്കുക”.", inst3: "ഹോം സ്ക്രീനിൽ നിന്ന് “BT Driver” തുറക്കുക.", instSkip: "Safari-യിൽ തന്നെ തുടരുക",
+        joinH: "നിങ്ങളുടെ ട്രിപ്പിൽ ചേരുക", joinP: "ഉടമ അയച്ച 6 അക്ഷര കോഡ് ടൈപ്പ് ചെയ്യുക.", name: "നിങ്ങളുടെ പേര്", namePh: "പേര്", phone: "മൊബൈൽ നമ്പർ", phonePh: "10 അക്ക മൊബൈൽ നമ്പർ", joinBtn: "ട്രിപ്പിൽ ചേരുക",
+        hsTip: "ബെറികൾ കണക്ട് ആകാൻ പേഴ്സണൽ ഹോട്ട്‌സ്‌പോട്ട് ഓണാക്കി, മാക്സിമൈസ് കോംപാറ്റിബിലിറ്റി ഓണാക്കുക.", errPhone: "ഉടമയ്ക്ക് നിങ്ങളെ വിളിക്കാൻ നിങ്ങളുടെ മൊബൈൽ നമ്പർ (10 അക്കം) നൽകുക.",
+        loading: "ലോഡ് ചെയ്യുന്നു…", route: "വഴി", hsH: "ഹോട്ട്‌സ്‌പോട്ട് ഓണാക്കി വെക്കുക", hsP: "ട്രിപ്പ് മുഴുവൻ പേഴ്സണൽ ഹോട്ട്‌സ്‌പോട്ട് ഓൺ, മാക്സിമൈസ് കോംപാറ്റിബിലിറ്റി ഓൺ.",
+        scrH: "ഈ സ്ക്രീൻ തുറന്നു വെക്കുക", scrP: "BerryTwin Driver സ്ക്രീനിൽ ഉള്ളപ്പോൾ മാത്രമേ iPhone വഴി രേഖപ്പെടുത്തൂ. ഫോൺ ചാർജിൽ ഇടുക.",
+        leave: "എന്റെ ട്രിപ്പ് അവസാനിപ്പിക്കുക", leaveQ: "നിങ്ങളുടെ ട്രിപ്പ് അവസാനിപ്പിക്കണോ? വഴി രേഖപ്പെടുത്തൽ നിൽക്കും.", left: "നിങ്ങൾ ട്രിപ്പ് വിട്ടു.",
+        trip: "ട്രിപ്പ്", berries: "ബെറികൾ", noBerries: "ഈ ട്രിപ്പിൽ ബെറികളില്ല.", synced: "സിങ്ക് ആയി {t}", notSynced: "ഇതുവരെ സിങ്ക് ആയില്ല", battery: "ബാറ്ററി {n}%", hsOk: "ഹോട്ട്‌സ്‌പോട്ട് ശരി", hsLost: "ഹോട്ട്‌സ്‌പോട്ട് പോയി", waiting: "കാത്തിരിക്കുന്നു",
+        notRec: "രേഖപ്പെടുത്തുന്നില്ല", locBlocked: "ലൊക്കേഷൻ തടഞ്ഞിരിക്കുന്നു. സെറ്റിംഗ്സ് → പ്രൈവസി → ലൊക്കേഷൻ സർവീസസ് → Safari വെബ്സൈറ്റുകൾ → ആപ്പ് ഉപയോഗിക്കുമ്പോൾ.", recording: "വഴി രേഖപ്പെടുത്തുന്നു", waitGps: "GPS-നായി കാത്തിരിക്കുന്നു", lastFix: "അവസാന ലൊക്കേഷൻ {t}", pending: "{n} അയയ്ക്കാൻ ബാക്കി",
+        never: "ഒരിക്കലുമില്ല", justNow: "ഇപ്പോൾ", minAgo: "{n} മിനിറ്റ് മുമ്പ്", hAgo: "{n} മണിക്കൂർ മുമ്പ്", ended: "ഈ ട്രിപ്പ് അവസാനിച്ചു.", wrong: "എന്തോ പിശക് പറ്റി ({n})", readAloud: "വായിച്ചു കേൾപ്പിക്കുക",
+        next: "അടുത്തത്", skip: "ഒഴിവാക്കുക", start: "തുടങ്ങാം", stepOf: "{n} / {m}",
+        wt1t: "ട്രിപ്പിൽ ചേരുക", wt1b: "ഉടമ അയച്ച 6 അക്ഷര ട്രിപ്പ് കോഡ്, നിങ്ങളുടെ പേര്, മൊബൈൽ നമ്പർ എന്നിവ നൽകി, നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക.",
+        wt2t: "ലൊക്കേഷൻ അനുവദിക്കുക", wt2b: "iPhone ചോദിക്കുമ്പോൾ “ആപ്പ് ഉപയോഗിക്കുമ്പോൾ അനുവദിക്കുക” അമർത്തുക. ഉടമ മാപ്പിൽ ലോറി കാണും.",
+        wt3t: "ആപ്പ് തുറന്നും ഹോട്ട്‌സ്‌പോട്ട് ഓണാക്കിയും വെക്കുക", wt3b: "ഈ സ്ക്രീൻ തുറന്നും ഫോൺ ചാർജിലും വെക്കുക. ട്രിപ്പ് മുഴുവൻ പേഴ്സണൽ ഹോട്ട്‌സ്‌പോട്ടും മാക്സിമൈസ് കോംപാറ്റിബിലിറ്റിയും ഓണാക്കി വെക്കുക.",
+        wt4t: "ബെറികൾ", wt4b: "ട്രിപ്പ് സ്ക്രീനിൽ ഓരോ ബെറിയും കാണാം. പച്ച “{ok}” എന്നാൽ അത് നിങ്ങളുടെ ഫോൺ വഴി ഡാറ്റ അയയ്ക്കുന്നു.",
+        wt5t: "ഉടമയുടെ സന്ദേശങ്ങൾ", wt5b: "ഉടമയുടെ സന്ദേശങ്ങൾ നിങ്ങളുടെ ഭാഷയിൽ വായിച്ചു കേൾപ്പിക്കും — ഒരിക്കൽ “{voice}” അമർത്തുക. ഒറ്റ ടാപ്പിലോ, ടൈപ്പ് ചെയ്തോ, മൈക്കിലൂടെയോ മറുപടി നൽകുക.",
+        wt6t: "ട്രിപ്പ് അവസാനം", wt6b: "ചരക്ക് എത്തിച്ച ശേഷം “{end}” അമർത്തുക. വഴി രേഖപ്പെടുത്തൽ നിൽക്കും.",
+        messages: "സന്ദേശങ്ങൾ", fromOwner: "ഉടമയുടെ സന്ദേശം", write: "മറുപടി എഴുതുക…", send: "അയയ്ക്കുക", back: "പിന്നോട്ട്", none: "ഇതുവരെ സന്ദേശങ്ങളില്ല. ഉടമയുടെ സന്ദേശങ്ങൾ ഇവിടെ വരും, വായിച്ചു കേൾപ്പിക്കും.", newMsg: "ഉടമയിൽ നിന്ന് പുതിയ സന്ദേശം — തുറക്കാൻ അമർത്തുക", voiceOn: "സന്ദേശങ്ങൾ വായിച്ചു കേൾപ്പിക്കുക", testVoice: "ശബ്ദം ഓണാക്കുക", micHint: "സംസാരിച്ച് മറുപടി നൽകാൻ കീബോർഡിലെ മൈക്ക് അമർത്തുക.", translated: "വിവർത്തനം ചെയ്തത്", original: "യഥാർത്ഥം കാണുക", showTr: "വിവർത്തനം കാണുക", read: "വായിച്ചു", lang: "ഭാഷ", noVoice: "ഈ iPhone-ൽ ഈ ഭാഷയുടെ ശബ്ദമില്ല, അതിനാൽ സാധാരണ ശബ്ദത്തിൽ വായിക്കും.",
+        q: { ok: "ശരി, മനസ്സിലായി", reached: "എത്തി", traffic: "ട്രാഫിക്കിൽ കുടുങ്ങി", delay: "വൈകുന്നു", stopped: "കുറച്ചു നേരം നിർത്തി", problem: "വണ്ടിക്ക് പ്രശ്നമുണ്ട്", call_me: "ദയവായി എന്നെ വിളിക്കൂ" } },
+  pa: { help: "ਮਦਦ", notIph: "ਇਹ ਐਪ iPhone ਲਈ ਹੈ", notIphP: "iPhone 'ਤੇ Safari ਵਿੱਚ {url} ਖੋਲ੍ਹੋ।", notIphA: "Android 'ਤੇ BerryTwin Driver ਐਪ ਇੱਥੋਂ ਲਓ:", dlPage: "ਡਾਊਨਲੋਡ ਪੇਜ",
+        instH: "ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਜੋੜੋ", instP: "ਤਾਂ ਜੋ ਸਫ਼ਰ ਦੌਰਾਨ ਇਹ ਆਮ ਐਪ ਵਾਂਗ ਖੁੱਲ੍ਹੇ।", inst1: "Safari ਦੇ ਹੇਠਾਂ ਸ਼ੇਅਰ {icon} ਦਬਾਓ।", inst2: "“ਹੋਮ ਸਕ੍ਰੀਨ 'ਤੇ ਜੋੜੋ” ਦਬਾਓ, ਫਿਰ “ਜੋੜੋ”।", inst3: "ਹੋਮ ਸਕ੍ਰੀਨ ਤੋਂ “BT Driver” ਖੋਲ੍ਹੋ।", instSkip: "Safari ਵਿੱਚ ਹੀ ਚਲਾਓ",
+        joinH: "ਆਪਣੀ ਟ੍ਰਿਪ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ", joinP: "ਮਾਲਕ ਦਾ ਭੇਜਿਆ 6 ਅੱਖਰਾਂ ਦਾ ਕੋਡ ਲਿਖੋ।", name: "ਤੁਹਾਡਾ ਨਾਂ", namePh: "ਨਾਂ", phone: "ਮੋਬਾਈਲ ਨੰਬਰ", phonePh: "10 ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ", joinBtn: "ਟ੍ਰਿਪ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ",
+        hsTip: "ਬੇਰੀਆਂ ਜੁੜ ਸਕਣ, ਇਸ ਲਈ ਪਰਸਨਲ ਹੌਟਸਪੌਟ ਚਾਲੂ ਕਰੋ ਅਤੇ ਮੈਕਸੀਮਾਈਜ਼ ਕੰਪੈਟੀਬਿਲਟੀ ਚਾਲੂ ਕਰੋ।", errPhone: "ਆਪਣਾ ਮੋਬਾਈਲ ਨੰਬਰ (10 ਅੰਕ) ਪਾਓ ਤਾਂ ਜੋ ਮਾਲਕ ਤੁਹਾਨੂੰ ਫ਼ੋਨ ਕਰ ਸਕੇ।",
+        loading: "ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…", route: "ਰਸਤਾ", hsH: "ਹੌਟਸਪੌਟ ਚਾਲੂ ਰੱਖੋ", hsP: "ਪੂਰੀ ਟ੍ਰਿਪ ਦੌਰਾਨ ਪਰਸਨਲ ਹੌਟਸਪੌਟ ਚਾਲੂ, ਮੈਕਸੀਮਾਈਜ਼ ਕੰਪੈਟੀਬਿਲਟੀ ਚਾਲੂ।",
+        scrH: "ਇਹ ਸਕ੍ਰੀਨ ਖੁੱਲ੍ਹੀ ਰੱਖੋ", scrP: "iPhone ਰਸਤਾ ਸਿਰਫ਼ ਤਾਂ ਰਿਕਾਰਡ ਕਰਦਾ ਹੈ ਜਦੋਂ BerryTwin Driver ਸਕ੍ਰੀਨ 'ਤੇ ਖੁੱਲ੍ਹਾ ਹੋਵੇ। ਫ਼ੋਨ ਚਾਰਜਿੰਗ 'ਤੇ ਲਾਓ।",
+        leave: "ਮੇਰੀ ਟ੍ਰਿਪ ਖ਼ਤਮ ਕਰੋ", leaveQ: "ਕੀ ਆਪਣੀ ਟ੍ਰਿਪ ਖ਼ਤਮ ਕਰਨੀ ਹੈ? ਰਸਤਾ ਰਿਕਾਰਡ ਹੋਣਾ ਬੰਦ ਹੋ ਜਾਵੇਗਾ।", left: "ਤੁਸੀਂ ਟ੍ਰਿਪ ਛੱਡ ਦਿੱਤੀ।",
+        trip: "ਟ੍ਰਿਪ", berries: "ਬੇਰੀਆਂ", noBerries: "ਇਸ ਟ੍ਰਿਪ ਵਿੱਚ ਕੋਈ ਬੇਰੀ ਨਹੀਂ।", synced: "ਸਿੰਕ ਹੋਇਆ {t}", notSynced: "ਹਾਲੇ ਸਿੰਕ ਨਹੀਂ ਹੋਇਆ", battery: "ਬੈਟਰੀ {n}%", hsOk: "ਹੌਟਸਪੌਟ ਠੀਕ", hsLost: "ਹੌਟਸਪੌਟ ਟੁੱਟਿਆ", waiting: "ਉਡੀਕ",
+        notRec: "ਰਿਕਾਰਡ ਨਹੀਂ ਹੋ ਰਿਹਾ", locBlocked: "ਲੋਕੇਸ਼ਨ ਬੰਦ ਹੈ। ਸੈਟਿੰਗਾਂ → ਪ੍ਰਾਈਵੇਸੀ → ਲੋਕੇਸ਼ਨ ਸਰਵਿਸਿਜ਼ → Safari ਵੈੱਬਸਾਈਟਾਂ → ਐਪ ਵਰਤਦੇ ਸਮੇਂ।", recording: "ਰਸਤਾ ਰਿਕਾਰਡ ਹੋ ਰਿਹਾ ਹੈ", waitGps: "GPS ਦੀ ਉਡੀਕ", lastFix: "ਆਖ਼ਰੀ ਲੋਕੇਸ਼ਨ {t}", pending: "{n} ਭੇਜਣੇ ਬਾਕੀ",
+        never: "ਕਦੇ ਨਹੀਂ", justNow: "ਹੁਣੇ", minAgo: "{n} ਮਿੰਟ ਪਹਿਲਾਂ", hAgo: "{n} ਘੰਟੇ ਪਹਿਲਾਂ", ended: "ਇਹ ਟ੍ਰਿਪ ਖ਼ਤਮ ਹੋ ਗਈ ਹੈ।", wrong: "ਕੁਝ ਗੜਬੜ ਹੋ ਗਈ ({n})", readAloud: "ਪੜ੍ਹ ਕੇ ਸੁਣਾਓ",
+        next: "ਅੱਗੇ", skip: "ਛੱਡੋ", start: "ਸ਼ੁਰੂ ਕਰੋ", stepOf: "{n} / {m}",
+        wt1t: "ਟ੍ਰਿਪ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ", wt1b: "ਮਾਲਕ ਦਾ ਭੇਜਿਆ 6 ਅੱਖਰਾਂ ਦਾ ਟ੍ਰਿਪ ਕੋਡ, ਆਪਣਾ ਨਾਂ ਅਤੇ ਮੋਬਾਈਲ ਨੰਬਰ ਪਾਓ, ਅਤੇ ਆਪਣੀ ਭਾਸ਼ਾ ਚੁਣੋ।",
+        wt2t: "ਲੋਕੇਸ਼ਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ", wt2b: "ਜਦੋਂ iPhone ਪੁੱਛੇ ਤਾਂ “ਐਪ ਵਰਤਦੇ ਸਮੇਂ ਇਜਾਜ਼ਤ ਦਿਓ” ਦਬਾਓ। ਮਾਲਕ ਨਕਸ਼ੇ 'ਤੇ ਟਰੱਕ ਦੇਖਦਾ ਹੈ।",
+        wt3t: "ਐਪ ਖੁੱਲ੍ਹੀ ਰੱਖੋ, ਹੌਟਸਪੌਟ ਚਾਲੂ ਰੱਖੋ", wt3b: "ਇਹ ਸਕ੍ਰੀਨ ਖੁੱਲ੍ਹੀ ਅਤੇ ਫ਼ੋਨ ਚਾਰਜਿੰਗ 'ਤੇ ਰੱਖੋ। ਪੂਰੀ ਟ੍ਰਿਪ ਦੌਰਾਨ ਪਰਸਨਲ ਹੌਟਸਪੌਟ ਅਤੇ ਮੈਕਸੀਮਾਈਜ਼ ਕੰਪੈਟੀਬਿਲਟੀ ਚਾਲੂ ਰੱਖੋ।",
+        wt4t: "ਬੇਰੀਆਂ", wt4b: "ਟ੍ਰਿਪ ਸਕ੍ਰੀਨ 'ਤੇ ਹਰ ਬੇਰੀ ਦਿਸਦੀ ਹੈ। ਹਰਾ “{ok}” ਮਤਲਬ ਉਹ ਤੁਹਾਡੇ ਫ਼ੋਨ ਰਾਹੀਂ ਡਾਟਾ ਭੇਜ ਰਹੀ ਹੈ।",
+        wt5t: "ਮਾਲਕ ਦੇ ਸੁਨੇਹੇ", wt5b: "ਮਾਲਕ ਦੇ ਸੁਨੇਹੇ ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ ਪੜ੍ਹ ਕੇ ਸੁਣਾਏ ਜਾਂਦੇ ਹਨ — ਇੱਕ ਵਾਰ “{voice}” ਦਬਾਓ। ਇੱਕ ਟੈਪ ਨਾਲ, ਲਿਖ ਕੇ ਜਾਂ ਮਾਈਕ ਨਾਲ ਜਵਾਬ ਦਿਓ।",
+        wt6t: "ਟ੍ਰਿਪ ਦਾ ਅੰਤ", wt6b: "ਮਾਲ ਪਹੁੰਚਾਉਣ ਤੋਂ ਬਾਅਦ “{end}” ਦਬਾਓ। ਰਸਤਾ ਰਿਕਾਰਡ ਹੋਣਾ ਬੰਦ ਹੋ ਜਾਵੇਗਾ।",
+        messages: "ਸੁਨੇਹੇ", fromOwner: "ਮਾਲਕ ਦਾ ਸੁਨੇਹਾ", write: "ਜਵਾਬ ਲਿਖੋ…", send: "ਭੇਜੋ", back: "ਪਿੱਛੇ", none: "ਹਾਲੇ ਕੋਈ ਸੁਨੇਹਾ ਨਹੀਂ। ਮਾਲਕ ਦੇ ਸੁਨੇਹੇ ਇੱਥੇ ਆਉਣਗੇ ਅਤੇ ਪੜ੍ਹ ਕੇ ਸੁਣਾਏ ਜਾਣਗੇ।", newMsg: "ਮਾਲਕ ਦਾ ਨਵਾਂ ਸੁਨੇਹਾ — ਖੋਲ੍ਹਣ ਲਈ ਦਬਾਓ", voiceOn: "ਸੁਨੇਹੇ ਪੜ੍ਹ ਕੇ ਸੁਣਾਓ", testVoice: "ਆਵਾਜ਼ ਚਾਲੂ ਕਰੋ", micHint: "ਬੋਲ ਕੇ ਜਵਾਬ ਦੇਣ ਲਈ ਕੀਬੋਰਡ ਦਾ ਮਾਈਕ ਦਬਾਓ।", translated: "ਅਨੁਵਾਦ ਕੀਤਾ", original: "ਅਸਲ ਦੇਖੋ", showTr: "ਅਨੁਵਾਦ ਦੇਖੋ", read: "ਪੜ੍ਹ ਲਿਆ", lang: "ਭਾਸ਼ਾ", noVoice: "ਇਸ iPhone ਵਿੱਚ ਇਸ ਭਾਸ਼ਾ ਦੀ ਆਵਾਜ਼ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਆਮ ਆਵਾਜ਼ ਵਿੱਚ ਪੜ੍ਹਿਆ ਜਾਵੇਗਾ।",
+        q: { ok: "ਠੀਕ ਹੈ, ਸਮਝ ਗਿਆ", reached: "ਪਹੁੰਚ ਗਿਆ", traffic: "ਟ੍ਰੈਫ਼ਿਕ ਵਿੱਚ ਫਸਿਆ ਹਾਂ", delay: "ਦੇਰ ਹੋ ਰਹੀ ਹੈ", stopped: "ਥੋੜ੍ਹੀ ਦੇਰ ਰੁਕਿਆ ਹਾਂ", problem: "ਗੱਡੀ ਵਿੱਚ ਖ਼ਰਾਬੀ ਹੈ", call_me: "ਕਿਰਪਾ ਕਰਕੇ ਮੈਨੂੰ ਫ਼ੋਨ ਕਰੋ" } },
+  as: { help: "সহায়", notIph: "এই এপ iPhone-ৰ বাবে", notIphP: "iPhone-ত Safari-ত {url} খোলক।", notIphA: "Android-ত BerryTwin Driver এপ ইয়াৰ পৰা লওক:", dlPage: "ডাউনলোড পেজ",
+        instH: "হোম স্ক্ৰীনত যোগ কৰক", instP: "যাতে যাত্ৰাৰ সময়ত ই সাধাৰণ এপৰ দৰে খোলে।", inst1: "Safari-ৰ তলত শ্বেয়াৰ {icon} টিপক।", inst2: "“হোম স্ক্ৰীনত যোগ কৰক” টিপক, তাৰ পিছত “যোগ কৰক”।", inst3: "হোম স্ক্ৰীনৰ পৰা “BT Driver” খোলক।", instSkip: "Safari-তে চলাই যাওক",
+        joinH: "আপোনাৰ ট্ৰিপত যোগ দিয়ক", joinP: "মালিকে পঠিওৱা 6 আখৰৰ ক'ড লিখক।", name: "আপোনাৰ নাম", namePh: "নাম", phone: "মোবাইল নম্বৰ", phonePh: "10 সংখ্যাৰ মোবাইল নম্বৰ", joinBtn: "ট্ৰিপত যোগ দিয়ক",
+        hsTip: "বেৰীবোৰ সংযোগ হ'বলৈ পাৰ্ছনেল হটস্পট চালু কৰক আৰু মেক্সিমাইজ কম্পেটিবিলিটি চালু কৰক।", errPhone: "মালিকে আপোনাক ফোন কৰিব পৰাকৈ আপোনাৰ মোবাইল নম্বৰ (10 সংখ্যা) দিয়ক।",
+        loading: "লোড হৈছে…", route: "ৰাস্তা", hsH: "হটস্পট চালু ৰাখক", hsP: "গোটেই ট্ৰিপত পাৰ্ছনেল হটস্পট চালু, মেক্সিমাইজ কম্পেটিবিলিটি চালু।",
+        scrH: "এই স্ক্ৰীন খোলা ৰাখক", scrP: "BerryTwin Driver স্ক্ৰীনত খোলা থাকিলেহে iPhone-এ ৰাস্তা ৰেকৰ্ড কৰে। ফোন চাৰ্জত লগাওক।",
+        leave: "মোৰ ট্ৰিপ শেষ কৰক", leaveQ: "আপোনাৰ ট্ৰিপ শেষ কৰিব নেকি? ৰাস্তা ৰেকৰ্ডিং বন্ধ হ'ব।", left: "আপুনি ট্ৰিপ এৰি দিলে।",
+        trip: "ট্ৰিপ", berries: "বেৰী", noBerries: "এই ট্ৰিপত কোনো বেৰী নাই।", synced: "চিংক হ'ল {t}", notSynced: "এতিয়াও চিংক হোৱা নাই", battery: "বেটাৰী {n}%", hsOk: "হটস্পট ঠিক", hsLost: "হটস্পট নাই", waiting: "অপেক্ষা",
+        notRec: "ৰেকৰ্ড হোৱা নাই", locBlocked: "লোকেশ্যন বন্ধ আছে। ছেটিংছ → প্ৰাইভেচী → লোকেশ্যন ছাৰ্ভিচ → Safari ৱেবছাইট → এপ ব্যৱহাৰৰ সময়ত।", recording: "ৰাস্তা ৰেকৰ্ড হৈছে", waitGps: "GPS-ৰ অপেক্ষা", lastFix: "শেষ লোকেশ্যন {t}", pending: "{n} পঠিয়াবলৈ বাকী",
+        never: "কেতিয়াও নহয়", justNow: "এইমাত্ৰ", minAgo: "{n} মিনিট আগতে", hAgo: "{n} ঘণ্টা আগতে", ended: "এই ট্ৰিপ শেষ হৈছে।", wrong: "কিবা ভুল হ'ল ({n})", readAloud: "পঢ়ি শুনাওক",
+        next: "পিছৰটো", skip: "এৰি দিয়ক", start: "আৰম্ভ কৰক", stepOf: "{n} / {m}",
+        wt1t: "ট্ৰিপত যোগ দিয়ক", wt1b: "মালিকে পঠিওৱা 6 আখৰৰ ট্ৰিপ ক'ড, আপোনাৰ নাম আৰু মোবাইল নম্বৰ দিয়ক, আৰু আপোনাৰ ভাষা বাছক।",
+        wt2t: "লোকেশ্যনৰ অনুমতি দিয়ক", wt2b: "iPhone-এ সুধিলে “এপ ব্যৱহাৰৰ সময়ত অনুমতি দিয়ক” টিপক। মালিকে মানচিত্ৰত ট্ৰাক দেখে।",
+        wt3t: "এপ খোলা ৰাখক, হটস্পট চালু ৰাখক", wt3b: "এই স্ক্ৰীন খোলা আৰু ফোন চাৰ্জত ৰাখক। গোটেই ট্ৰিপত পাৰ্ছনেল হটস্পট আৰু মেক্সিমাইজ কম্পেটিবিলিটি চালু ৰাখক।",
+        wt4t: "বেৰী", wt4b: "ট্ৰিপ স্ক্ৰীনত প্ৰতিটো বেৰী দেখা যায়। সেউজীয়া “{ok}” মানে ই আপোনাৰ ফোনেৰে ডাটা পঠিয়াইছে।",
+        wt5t: "মালিকৰ বাৰ্তা", wt5b: "মালিকৰ বাৰ্তা আপোনাৰ ভাষাত পঢ়ি শুনোৱা হয় — এবাৰ “{voice}” টিপক। এটা টিপতে, লিখি বা মাইকেৰে উত্তৰ দিয়ক।",
+        wt6t: "ট্ৰিপৰ শেষ", wt6b: "মাল পোৱাই দিয়াৰ পিছত “{end}” টিপক। ৰাস্তা ৰেকৰ্ডিং বন্ধ হ'ব।",
+        messages: "বাৰ্তা", fromOwner: "মালিকৰ বাৰ্তা", write: "উত্তৰ লিখক…", send: "পঠিয়াওক", back: "পিছলৈ", none: "এতিয়ালৈকে কোনো বাৰ্তা নাই। মালিকৰ বাৰ্তা ইয়াত আহিব আৰু পঢ়ি শুনোৱা হ'ব।", newMsg: "মালিকৰ নতুন বাৰ্তা — খুলিবলৈ টিপক", voiceOn: "বাৰ্তা পঢ়ি শুনাওক", testVoice: "মাত চালু কৰক", micHint: "কৈ উত্তৰ দিবলৈ কীবৰ্ডৰ মাইক টিপক।", translated: "অনুবাদ কৰা", original: "মূল চাওক", showTr: "অনুবাদ চাওক", read: "পঢ়িলে", lang: "ভাষা", noVoice: "এই iPhone-ত এই ভাষাৰ মাত নাই, সেয়ে সাধাৰণ মাতত পঢ়া হ'ব।",
+        q: { ok: "ঠিক আছে, বুজি পালোঁ", reached: "পালোঁহি", traffic: "ট্ৰেফিকত আবদ্ধ হৈ আছোঁ", delay: "পলম হৈছে", stopped: "অলপ ৰৈছোঁ", problem: "গাড়ীত সমস্যা হৈছে", call_me: "অনুগ্ৰহ কৰি মোক ফোন কৰক" } }
 };
-const lang = () => LANGS[ls.get("lang", "")] ? ls.get("lang") : (/^hi/.test(navigator.language) ? "hi" : /^gu/.test(navigator.language) ? "gu" : /^mr/.test(navigator.language) ? "mr" : "en");
-const T = k => (TX[lang()] || TX.en)[k] ?? TX.en[k];
+const isLang = c => !!TX[c];
+const phoneLang = () => { for (const t of [...(navigator.languages || []), navigator.language || ""]) { const c = String(t).toLowerCase().split(/[-_]/)[0]; if (isLang(c)) return c; } return "en"; };
+const lang = () => isLang(ls.get("lang", "")) ? ls.get("lang") : phoneLang();
+const T = (k, v) => { let s = (TX[lang()] || TX.en)[k] ?? TX.en[k]; if (v && typeof s === "string") for (const n in v) s = s.split("{" + n + "}").join(v[n]); return s; };
+const langSel = (id, style = "") => `<select id="${id}" ${style ? `style="${style}"` : ""} aria-label="${esc(T("lang"))}">${LANGS.map(([k, v]) => `<option value="${k}" ${k === lang() ? "selected" : ""} ${k === "ur" ? 'dir="rtl"' : ""}>${v}</option>`).join("")}</select>`;
+/* Urdu: text reads right to left (dir="rtl" on text; the layout stays left to right). Message bubbles use dir="auto". */
+const TEXT = "h1,p,label,b,.kv,.err,.muted,.small,.step>span,.pill,.qr button,.wt-b";
+function applyDir() {
+  const rtl = lang() === "ur"; document.documentElement.lang = lang();
+  root.querySelectorAll(TEXT).forEach(e => { if (e.closest("header")) return; rtl ? e.setAttribute("dir", "rtl") : e.removeAttribute("dir"); });
+  root.querySelectorAll(".bt").forEach(e => e.setAttribute("dir", "auto"));
+}
+new MutationObserver(applyDir).observe(root, { childList: true, subtree: true });
 /* text to speech (iPhone unlocks speech after the first tap, so "Turn on voice" speaks once) */
 let voiceOk = ls.get("voiceOk", false);
 function speak(text) {
   if (!ls.get("speak", true) || !("speechSynthesis" in window) || !text) return;
-  const u = new SpeechSynthesisUtterance(text), want = VOICE[lang()];
+  const u = new SpeechSynthesisUtterance(text), want = VOICE[lang()] || "en-IN";
   const v = speechSynthesis.getVoices().find(x => x.lang.replace("_", "-").toLowerCase().startsWith(want.slice(0, 2)));
   if (v) { u.voice = v; u.lang = v.lang; } else u.lang = want;
   u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -107,43 +363,79 @@ let spoken = new Set(ls.get("spoken", []));
 const markSpoken = id => { spoken.add(id); ls.set("spoken", [...spoken].slice(-300)); };
 const svg = (n, c = "currentColor") => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 const head = (extra = "") => `<header><img src="/assets/logo.svg" alt=""><b>BerryTwin Driver</b><span class="sp"></span><button class="theme-btn" data-theme-toggle type="button"></button>${extra}</header>`;
-const ago = t => { if (!t) return "never"; const s = (Date.now() - (t < 1e12 ? t * 1000 : t)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
+const helpBtn = () => `<a href="#" id="help" class="small">${esc(T("help"))}</a>`;
+const ago = t => { if (!t) return T("never"); const s = (Date.now() - (t < 1e12 ? t * 1000 : t)) / 1000; return s < 60 ? T("justNow") : s < 3600 ? T("minAgo", { n: Math.round(s / 60) }) : T("hAgo", { n: Math.round(s / 3600) }); };
 async function api(path, body) {
   const h = { "content-type": "application/json", "x-bt-client": "ios-web-driver" }; const tok = ls.get("token"); if (tok) h.authorization = "Bearer " + tok;
   const r = await fetch("/api" + path, { method: body ? "POST" : "GET", headers: h, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 || r.status === 410 || j.ended) { stopGps(); ls.del("token"); throw Object.assign(new Error(j.error || "This trip has ended."), { ended: true }); }
-  if (!r.ok) throw new Error(j.error || "Something went wrong (" + r.status + ")");
+  if (r.status === 401 || r.status === 410 || j.ended) { stopGps(); ls.del("token"); throw Object.assign(new Error(T("ended")), { ended: true }); }
+  if (!r.ok) throw new Error(j.error || T("wrong", { n: r.status }));
   return j;
+}
+
+/* ---------- first-run walkthrough (6 steps; reopened from Help) ---------- */
+const ART = [
+  /* join: phone with the code boxes */ '<rect x="38" y="14" width="44" height="92" rx="8"/><path d="M54 22h12"/><rect x="45" y="44" width="9" height="12" rx="2"/><rect x="56" y="44" width="9" height="12" rx="2"/><rect x="67" y="44" width="9" height="12" rx="2" opacity=".5"/><path d="M46 70h28M46 80h20"/><circle cx="60" cy="96" r="3"/>',
+  /* location: map with a pin */ '<path d="M18 34l26-10 32 12 26-10v62l-26 10-32-12-26 10z"/><path d="M44 24v62M76 36v62" opacity=".5"/><path d="M60 72s14-12 14-23a14 14 0 0 0-28 0c0 11 14 23 14 23z"/><circle cx="60" cy="49" r="5"/>',
+  /* screen on + hotspot */ '<rect x="40" y="34" width="40" height="72" rx="7"/><path d="M54 98h12"/><path d="M42 22a26 26 0 0 1 36 0M48 28a16 16 0 0 1 24 0"/><circle cx="60" cy="33" r="1.5"/><path d="M60 52v12M54 58h12" opacity=".6"/><path d="M60 106v8"/>',
+  /* berries */ '<circle cx="36" cy="64" r="14"/><circle cx="66" cy="50" r="14"/><circle cx="90" cy="78" r="12"/><path d="M30 64l5 5 8-9"/><path d="M60 50l5 5 8-9"/><path d="M85 78l4 4 7-8"/><path d="M36 50v-8M66 36v-8M90 66v-6" opacity=".5"/>',
+  /* messages: bubble + speaker */ '<path d="M20 30h56a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H44l-14 12V72H20a8 8 0 0 1-8-8V38a8 8 0 0 1 8-8z"/><path d="M26 44h44M26 56h30" opacity=".6"/><path d="M84 80l10-8h6v24h-6l-10-8z"/><path d="M106 78a8 8 0 0 1 0 12"/>',
+  /* end of trip: flag */ '<path d="M34 104V18"/><path d="M34 22h50l-10 16 10 16H34"/><path d="M50 22v32M66 22v32" opacity=".45"/><path d="M22 104h28"/>'
+];
+function walk(back) {
+  let i = 0; const N = ART.length;
+  const done = () => { ls.set("walked", true); back ? back() : route(); };
+  const paint = () => {
+    const v = { ok: T("hsOk"), voice: T("testVoice"), end: T("leave") };
+    root.innerHTML = head() + `<div class="wt">
+      <div class="row"><span class="kv">${esc(T("stepOf", { n: i + 1, m: N }))}</span><span class="sp"></span>${i < N - 1 ? `<a href="#" id="wsk" class="small">${esc(T("skip"))}</a>` : ""}</div>
+      <div class="wt-art"><svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ART[i]}</svg></div>
+      <h1>${esc(T("wt" + (i + 1) + "t"))}</h1><p class="muted wt-b">${esc(T("wt" + (i + 1) + "b", v))}</p>
+      ${i === 0 ? `<label for="wlg">${esc(T("lang"))}</label>${langSel("wlg")}` : ""}
+      <div class="dots">${ART.map((_, n) => `<span class="${n <= i ? "on" : ""}"></span>`).join("")}</div>
+      <div class="row" style="gap:10px">${i > 0 ? `<button class="btn ghost" id="wbk" style="flex:1">${esc(T("back"))}</button>` : ""}<button class="btn" id="wnx" style="flex:2">${esc(i < N - 1 ? T("next") : T("start"))}</button></div></div>`;
+    $("#wnx").onclick = () => { if (i < N - 1) { i++; paint(); } else done(); };
+    const bk = $("#wbk"); if (bk) bk.onclick = () => { i--; paint(); };
+    const sk = $("#wsk"); if (sk) sk.onclick = e => { e.preventDefault(); done(); };
+    const lg = $("#wlg"); if (lg) lg.onchange = async e => { ls.set("lang", e.target.value); paint(); if (ls.get("token")) { try { await api("/driver/profile", { lang: lang() }); } catch {} } };
+  };
+  paint();
 }
 
 /* ---------- screens ---------- */
 function notIphone() {
-  root.innerHTML = head() + `<div class="card"><h1>This app is for iPhone</h1><p class="muted">Open <b>berrytwin.netlify.app/iphone/driver</b> in Safari on an iPhone. On Android, install the BerryTwin Driver app from the <a href="/download/">download page</a>.</p></div>`;
+  root.innerHTML = head() + `<div class="card"><h1>${esc(T("notIph"))}</h1><p class="muted">${T("notIphP", { url: "<b>berrytwin.netlify.app/iphone/driver</b>" })}</p>
+    <p class="muted">${esc(T("notIphA"))} <a href="/download/">${esc(T("dlPage"))}</a></p><div style="max-width:220px">${langSel("lgn")}</div></div>`;
+  $("#lgn").onchange = e => { ls.set("lang", e.target.value); notIphone(); };
 }
 function install() {
-  root.innerHTML = head() + `<h1>Add to your Home Screen</h1><p class="muted">So it opens like a normal app during the trip.</p>
-    <div class="card"><div class="step"><span class="num">1</span><span>Tap <b>Share</b> ${svg("share", "currentColor").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} at the bottom of Safari.</span></div>
-    <div class="step"><span class="num">2</span><span>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</span></div>
-    <div class="step"><span class="num">3</span><span>Open <b>BT Driver</b> from your Home Screen.</span></div></div>
-    <button class="btn ghost" id="skip">Continue in Safari</button>`;
+  root.innerHTML = head() + `<h1>${esc(T("instH"))}</h1><p class="muted">${esc(T("instP"))}</p>
+    <div class="card"><div class="step"><span class="num">1</span><span>${esc(T("inst1")).replace("{icon}", svg("share", "currentColor").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"'))}</span></div>
+    <div class="step"><span class="num">2</span><span>${esc(T("inst2"))}</span></div>
+    <div class="step"><span class="num">3</span><span>${esc(T("inst3"))}</span></div></div>
+    <button class="btn ghost" id="skip">${esc(T("instSkip"))}</button><div style="height:14px"></div>${langSel("lgi")}`;
   $("#skip").onclick = () => { ls.set("skip", true); route(); };
+  $("#lgi").onchange = e => { ls.set("lang", e.target.value); install(); };
 }
-function join(msg) {
-  const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
-  root.innerHTML = head() + `<h1>Join your trip</h1><p class="muted">Type the 6-letter code the owner sent you.</p>
+function join(msg, keep) {
+  const code = keep?.code ?? (new URLSearchParams(location.search).get("code") || "").toUpperCase();
+  root.innerHTML = head(helpBtn()) + `<h1>${esc(T("joinH"))}</h1><p class="muted">${esc(T("joinP"))}</p>
     <div class="card"><input id="code" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" value="${esc(code)}">
-      <label for="nm">Your name</label><input id="nm" value="${esc(ls.get("name", ""))}" placeholder="Name">
-      <label for="ph">Mobile number</label><input id="ph" type="tel" inputmode="tel" value="${esc(ls.get("phone", ""))}" placeholder="10-digit mobile number">
-      <label for="lg">Language for messages</label><select id="lg">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang() ? "selected" : ""}>${v}</option>`).join("")}</select>
-      <div style="height:14px"></div><button class="btn" id="go">Join trip</button><div class="err" id="err">${esc(msg || "")}</div></div>
-    <div class="card small"><div class="row"><span class="ic warn">${svg("wifi")}</span><span>Turn your <b>Personal Hotspot</b> on and switch on <b>Maximise Compatibility</b> so the berries can connect.</span></div></div>`;
+      <label for="nm">${esc(T("name"))}</label><input id="nm" dir="auto" value="${esc(keep?.nm ?? ls.get("name", ""))}" placeholder="${esc(T("namePh"))}">
+      <label for="ph">${esc(T("phone"))}</label><input id="ph" type="tel" inputmode="tel" value="${esc(keep?.ph ?? ls.get("phone", ""))}" placeholder="${esc(T("phonePh"))}">
+      <label for="lg">${esc(T("lang"))}</label>${langSel("lg")}
+      <div style="height:14px"></div><button class="btn" id="go">${esc(T("joinBtn"))}</button><div class="err" id="err">${esc(msg || "")}</div></div>
+    <div class="card small"><div class="row"><span class="ic warn">${svg("wifi")}</span><span>${esc(T("hsTip"))}</span></div></div>`;
+  const now = () => ({ code: $("#code").value, nm: $("#nm").value, ph: $("#ph").value });
   $("#code").oninput = e => e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  $("#lg").onchange = e => { const k = now(); ls.set("lang", e.target.value); join("", k); };
+  $("#help").onclick = e => { e.preventDefault(); const k = now(); walk(() => join("", k)); };
   $("#go").onclick = async e => {
     e.target.disabled = true; $("#err").textContent = "";
     try {
       const ph = $("#ph").value.trim();
-      if (ph.replace(/\D/g, "").length < 10) throw new Error("Enter your mobile number (10 digits) so the owner can call you.");
+      if (ph.replace(/\D/g, "").length < 10) throw new Error(T("errPhone"));
       ls.set("name", $("#nm").value.trim()); ls.set("phone", ph); ls.set("lang", $("#lg").value);
       const r = await api("/driver/join", { code: $("#code").value, name: $("#nm").value.trim(), phone: ph, lang: lang() });
       ls.set("token", r.driver_token); history.replaceState(null, "", location.pathname); status();
@@ -158,7 +450,7 @@ async function startGps() {
   watch = navigator.geolocation.watchPosition(p => {
     buf.push([Math.floor(p.timestamp / 1000), p.coords.latitude, p.coords.longitude, p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : null, Math.round(p.coords.accuracy)]);
     ls.set("buf", buf.slice(-20000)); lastFix = Date.now(); gpsErr = ""; paintGps();
-  }, e => { gpsErr = e.code === 1 ? "Location is blocked. Settings → Privacy → Location Services → Safari Websites → While Using." : e.message; paintGps(); },
+  }, e => { gpsErr = e.code === 1 ? "blocked" : e.message; paintGps(); },
   { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   flushT = setInterval(flush, 60000);
   try { wake = await navigator.wakeLock?.request("screen"); } catch {}
@@ -170,43 +462,43 @@ async function flush() {
 }
 function paintGps() {
   const el = $("#gps"); if (!el) return;
-  el.innerHTML = gpsErr ? `<span class="pill bad">Not recording</span><div class="kv" style="margin-top:6px">${esc(gpsErr)}</div>`
-    : `<span class="pill ${lastFix ? "ok" : "warn"}">${lastFix ? "Recording route" : "Waiting for GPS"}</span><div class="kv" style="margin-top:6px">${lastFix ? "Last fix " + ago(lastFix) + " · " : ""}${buf.length} point${buf.length === 1 ? "" : "s"} waiting to send</div>`;
+  el.innerHTML = gpsErr ? `<span class="pill bad">${esc(T("notRec"))}</span><div class="kv" style="margin-top:6px">${esc(gpsErr === "blocked" ? T("locBlocked") : gpsErr)}</div>`
+    : `<span class="pill ${lastFix ? "ok" : "warn"}">${esc(lastFix ? T("recording") : T("waitGps"))}</span><div class="kv" style="margin-top:6px">${lastFix ? esc(T("lastFix", { t: ago(lastFix) })) + " · " : ""}${esc(T("pending", { n: buf.length }))}</div>`;
 }
 document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && watch != null) { try { wake = await navigator.wakeLock?.request("screen"); } catch {} flush(); } });
 
 async function status() {
-  root.innerHTML = head(`<a href="#" id="help" class="small">Help</a>`) + `<div id="trip" class="card"><span class="muted">Loading…</span></div>
-    <div class="card"><div class="row"><span class="ic vio">${svg("pin")}</span><div class="grow"><b style="color:var(--ink)">Route</b><div id="gps"></div></div></div></div>
-    <div class="card"><div class="row"><span class="ic warn">${svg("wifi")}</span><div class="grow small"><b style="color:var(--ink)">Keep your hotspot on</b><div class="muted">Personal Hotspot ON, Maximise Compatibility ON, for the whole trip.</div></div></div></div>
-    <div class="card"><div class="row"><span class="ic warn">${svg("sun")}</span><div class="grow small"><b style="color:var(--ink)">Keep this screen open</b><div class="muted">iPhone only records the route while BerryTwin Driver is on screen. Plug the phone in.</div></div></div></div>
+  root.innerHTML = head(helpBtn()) + `<div id="trip" class="card"><span class="muted">${esc(T("loading"))}</span></div>
+    <div class="card"><div class="row"><span class="ic vio">${svg("pin")}</span><div class="grow"><b style="color:var(--ink)">${esc(T("route"))}</b><div id="gps"></div></div></div></div>
+    <div class="card"><div class="row"><span class="ic warn">${svg("wifi")}</span><div class="grow small"><b style="color:var(--ink)">${esc(T("hsH"))}</b><div class="muted">${esc(T("hsP"))}</div></div></div></div>
+    <div class="card"><div class="row"><span class="ic warn">${svg("sun")}</span><div class="grow small"><b style="color:var(--ink)">${esc(T("scrH"))}</b><div class="muted">${esc(T("scrP"))}</div></div></div></div>
     <div id="banner"></div>
-    <div class="card"><div class="row"><span class="ic vio">${svg("msg")}</span><div class="grow"><b style="color:var(--ink)">${T("messages")}</b> <span class="pill bad hide" id="unread"></span><div class="kv" id="lastMsg"></div></div><button class="btn sm" id="openChat" style="width:auto">${T("messages")}</button></div>
-      <div class="row small" style="margin-top:10px;gap:8px"><label class="row" style="gap:6px;margin:0"><input type="checkbox" id="spk" ${ls.get("speak", true) ? "checked" : ""} style="width:auto;height:auto">${T("voiceOn")}</label><span class="sp"></span>
-      <select id="lgs" style="width:auto;height:36px;font-size:14px">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang() ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-      ${voiceOk ? "" : `<button class="btn ghost" id="voice" style="margin-top:10px">${svg("vol")} ${T("testVoice")}</button>`}</div>
+    <div class="card"><div class="row"><span class="ic vio">${svg("msg")}</span><div class="grow"><b style="color:var(--ink)">${esc(T("messages"))}</b> <span class="pill bad hide" id="unread"></span><div class="kv" id="lastMsg"></div></div><button class="btn sm" id="openChat" style="width:auto">${esc(T("messages"))}</button></div>
+      <div class="row small" style="margin-top:10px;gap:8px"><label class="row" style="gap:6px;margin:0"><input type="checkbox" id="spk" ${ls.get("speak", true) ? "checked" : ""} style="width:auto;height:auto">${esc(T("voiceOn"))}</label><span class="sp"></span>
+      ${langSel("lgs", "width:auto;height:36px;font-size:14px")}</div>
+      ${voiceOk ? "" : `<button class="btn ghost" id="voice" style="margin-top:10px">${svg("vol")} ${esc(T("testVoice"))}</button>`}</div>
     <div class="card" id="berries"></div>
-    <button class="btn ghost" id="leave">End my trip</button>`;
+    <button class="btn ghost" id="leave">${esc(T("leave"))}</button>`;
   $("#openChat").onclick = () => chat();
   $("#spk").onchange = e => ls.set("speak", e.target.checked);
   $("#lgs").onchange = async e => { ls.set("lang", e.target.value); try { await api("/driver/profile", { lang: lang() }); } catch {} status(); };
   const vb = $("#voice"); if (vb) vb.onclick = () => { voiceOk = true; ls.set("voiceOk", true); speak(T("voiceOn")); vb.remove(); if (!hasVoice()) alert(T("noVoice")); };
-  $("#leave").onclick = async () => { if (!confirm("End your part of this trip? The route stops recording.")) return; await flush(); try { await api("/driver/leave", {}); } catch {} stopGps(); ls.del("token"); join("You left the trip."); };
-  $("#help").onclick = e => { e.preventDefault(); alert("1. Keep your Personal Hotspot ON.\n2. Keep this screen open and the phone charging.\n3. That's all — the berries send their readings through your hotspot every 8 minutes."); };
+  $("#leave").onclick = async () => { if (!confirm(T("leaveQ"))) return; await flush(); try { await api("/driver/leave", {}); } catch {} stopGps(); ls.del("token"); join(T("left")); };
+  $("#help").onclick = e => { e.preventDefault(); clearInterval(window.__poll); walk(() => status()); };
   startGps(); paintGps();
   const load = async () => {
     try {
       const j = await api("/driver/trip?lang=" + lang());
-      const t = j.trip;
-      $("#trip").innerHTML = `<div class="kv">Trip</div><h1 style="font-size:21px;margin:2px 0">${esc(t.name)}</h1><div class="muted small">${esc(t.from || "")} → ${esc(t.to || "")}${t.vehicle ? " · " + esc(t.vehicle) : ""}</div>`;
-      $("#berries").innerHTML = `<b style="color:var(--ink)">Berries</b>` + (j.devices.map(d => `<div class="berry"><span class="ic ${d.link === "lost" ? "bad" : "ok"}">${svg("cpu")}</span><div class="grow"><b>${esc(d.name)}</b>${d.label ? ` <span class="kv">· ${esc(d.label)}</span>` : ""}
-        <div class="kv">${d.last_upload ? "Synced " + ago(d.last_upload) : "Not synced yet"}${d.battery != null ? " · Battery " + d.battery + "%" : ""}</div></div>
-        <span class="pill ${d.link === "ok" ? "ok" : d.link === "lost" ? "bad" : "warn"}">${d.link === "ok" ? "Hotspot OK" : d.link === "lost" ? "Hotspot lost" : "Waiting"}</span></div>`).join("") || `<div class="kv">No berries on this trip.</div>`);
+      const t = j.trip, tr = $("#trip"), be = $("#berries"); if (!tr || !be) return;
+      tr.innerHTML = `<div class="kv">${esc(T("trip"))}</div><h1 style="font-size:21px;margin:2px 0" dir="auto">${esc(t.name)}</h1><div class="muted small">${esc(t.from || "")} → ${esc(t.to || "")}${t.vehicle ? " · " + esc(t.vehicle) : ""}</div>`;
+      be.innerHTML = `<b style="color:var(--ink)">${esc(T("berries"))}</b>` + (j.devices.map(d => `<div class="berry"><span class="ic ${d.link === "lost" ? "bad" : "ok"}">${svg("cpu")}</span><div class="grow"><b>${esc(d.name)}</b>${d.label ? ` <span class="kv">· ${esc(d.label)}</span>` : ""}
+        <div class="kv">${esc(d.last_upload ? T("synced", { t: ago(d.last_upload) }) : T("notSynced"))}${d.battery != null ? " · " + esc(T("battery", { n: d.battery })) : ""}</div></div>
+        <span class="pill ${d.link === "ok" ? "ok" : d.link === "lost" ? "bad" : "warn"}">${esc(d.link === "ok" ? T("hsOk") : d.link === "lost" ? T("hsLost") : T("waiting"))}</span></div>`).join("") || `<div class="kv">${esc(T("noBerries"))}</div>`);
       const un = $("#unread"); if (un) { un.textContent = j.unread || ""; un.classList.toggle("hide", !j.unread); }
       if (j.unread) await checkNew(true);
-    } catch (x) { if (x.ended) { join(x.message); return; } $("#trip").innerHTML = `<span class="err">${esc(x.message)}</span>`; }
+    } catch (x) { if (x.ended) { join(x.message); return; } const tr = $("#trip"); if (tr) tr.innerHTML = `<span class="err">${esc(x.message)}</span>`; }
   };
-  await load(); clearInterval(window.__poll); window.__poll = setInterval(() => { if (ls.get("token")) load(); }, 60000);
+  await load(); clearInterval(window.__poll); window.__poll = setInterval(() => { if (ls.get("token") && $("#trip")) load(); }, 60000);
 }
 /* ---------- messages ---------- */
 let thread = [], since = 0, showOrig = new Set();
@@ -220,27 +512,27 @@ async function checkNew(fromStatus) {
   const fresh = (await fetchMsgs(!thread.length)).filter(m => m.from === "owner" && !spoken.has(m.id));
   for (const m of fresh) { speak(T("fromOwner") + ": " + m.shown); markSpoken(m.id); }
   if (fromStatus && fresh.length) {
-    const b = $("#banner"); if (b) { b.innerHTML = `<div class="card" style="border-color:var(--acc)" id="bnr"><b style="color:var(--acc)">${T("newMsg")}</b><div class="small" style="margin-top:4px">${esc(fresh[fresh.length - 1].shown)}</div></div>`; $("#bnr").onclick = () => chat(); }
-    const lm = $("#lastMsg"); if (lm) lm.textContent = fresh[fresh.length - 1].shown;
+    const b = $("#banner"); if (b) { b.innerHTML = `<div class="card" style="border-color:var(--acc)" id="bnr"><b style="color:var(--acc)">${esc(T("newMsg"))}</b><div class="small bt" style="margin-top:4px;padding:0">${esc(fresh[fresh.length - 1].shown)}</div></div>`; $("#bnr").onclick = () => chat(); }
+    const lm = $("#lastMsg"); if (lm) { lm.textContent = fresh[fresh.length - 1].shown; lm.setAttribute("dir", "auto"); }
   }
   return fresh.length;
 }
 async function chat() {
   clearInterval(window.__poll);
-  root.innerHTML = head() + `<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" id="bk" style="width:auto">${svg("back")} ${T("back")}</button><span class="sp"></span><b style="color:var(--ink)">${T("messages")}</b></div>
+  root.innerHTML = head() + `<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" id="bk" style="width:auto">${svg("back")} ${esc(T("back"))}</button><span class="sp"></span><b style="color:var(--ink)">${esc(T("messages"))}</b></div>
     <div class="thread" id="th"></div>
     <div class="qr" id="qr">${Object.entries(T("q")).map(([k, v]) => `<button data-q="${k}">${esc(v)}</button>`).join("")}</div>
-    <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="tx" placeholder="${esc(T("write"))}" maxlength="500" autocomplete="off"><button class="btn" id="sd" style="width:auto;padding:0 18px" aria-label="${esc(T("send"))}">${svg("send")}</button></div>
-    <p class="kv" style="margin-top:8px">${T("micHint")}</p>`;
+    <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="tx" dir="auto" placeholder="${esc(T("write"))}" maxlength="500" autocomplete="off"><button class="btn" id="sd" style="width:auto;padding:0 18px" aria-label="${esc(T("send"))}">${svg("send")}</button></div>
+    <p class="kv" style="margin-top:8px">${esc(T("micHint"))}</p>`;
   $("#bk").onclick = () => status();
   const paint = () => {
     const th = $("#th"); if (!th) return;
     th.innerHTML = thread.length ? thread.map(m => {
       const mine = m.from === "driver", orig = showOrig.has(m.id), txt = mine || orig || !m.translated ? m.text : m.shown;
       return `<div class="bub ${mine ? "me" : "them"}"><div class="bt">${esc(txt)}</div><div class="bm">${new Date(m.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-        ${!mine && m.translated ? ` · <a href="#" data-o="${m.id}">${orig ? T("showTr") : T("translated") + " · " + T("original")}</a>` : ""}
-        ${!mine ? ` <button class="spk" data-s="${m.id}" aria-label="Read aloud">${svg("vol")}</button>` : m.read_owner ? " · " + T("read") : ""}</div></div>`;
-    }).join("") : `<div class="kv" style="padding:12px">${T("none")}</div>`;
+        ${!mine && m.translated ? ` · <a href="#" data-o="${m.id}">${esc(orig ? T("showTr") : T("translated") + " · " + T("original"))}</a>` : ""}
+        ${!mine ? ` <button class="spk" data-s="${m.id}" aria-label="${esc(T("readAloud"))}">${svg("vol")}</button>` : m.read_owner ? " · " + esc(T("read")) : ""}</div></div>`;
+    }).join("") : `<div class="kv" style="padding:12px">${esc(T("none"))}</div>`;
     th.scrollTop = th.scrollHeight;
     th.querySelectorAll("[data-o]").forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.o; showOrig.has(k) ? showOrig.delete(k) : showOrig.add(k); paint(); });
     th.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { voiceOk = true; ls.set("voiceOk", true); const m = thread.find(x => x.id === b.dataset.s); if (m) speak(m.shown); });
@@ -261,6 +553,7 @@ async function chat() {
 function route() {
   if (!IS_IPHONE) return notIphone();
   if (!STANDALONE && !ls.get("skip")) return install();
+  if (!ls.get("walked", false)) return walk();
   ls.get("token") ? status() : join();
 }
 route();

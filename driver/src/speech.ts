@@ -9,13 +9,15 @@ import { Vibration } from "react-native";
 import * as Speech from "expo-speech";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Msg } from "./api";
+import { LANGS, isLang } from "./i18n";
 import type { Lang } from "./i18n";
 
 const READ_KEY = "btd.readAloud";
 const LAST_KEY = "btd.lastSpoken";
 const HINT_KEY = "btd.ttsHint.";
-export const TTS_TAG: Record<Lang, string> = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
-const asLang = (l: string | undefined, dflt: Lang): Lang => (l === "en" || l === "hi" || l === "gu" ? l : dflt);
+/** xx-IN speech locale for each of the 13 languages (CONTRACT.md → Languages). */
+export const TTS_TAG = Object.fromEntries(LANGS.map(l => [l.id, l.tts])) as Record<Lang, string>;
+const asLang = (l: string | undefined, dflt: Lang): Lang => (isLang(l) ? l : dflt);
 
 /* ---- "Read messages aloud" switch (default on), shared by every screen ---- */
 let readAloud = true;
@@ -40,7 +42,10 @@ async function hasVoice(lang: Lang): Promise<boolean | null> {
   let r: boolean | null = null;
   try {
     const voices = await Speech.getAvailableVoicesAsync();
-    if (voices.length) r = voices.some(v => (v.language || "").toLowerCase().replace("_", "-").startsWith(lang));
+    if (voices.length) {
+      const alt = lang === "or" ? "ory" : lang === "pa" ? "pan" : lang;
+      r = voices.some(v => { const c = (v.language || "").toLowerCase().replace("_", "-").split("-")[0]; return c === lang || c === alt; });
+    }
   } catch {}
   // "unknown" is not cached: some Android phones list voices only after the engine is up.
   if (r !== null) voiceCache[lang] = r;
