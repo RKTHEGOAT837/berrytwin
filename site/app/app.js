@@ -614,11 +614,12 @@ async function viewTrip(id, shared = false) {
     ${lv ? `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:14px"><h3 class="grow" style="margin:0;display:flex;align-items:center;gap:8px;min-width:150px">${icon("activity", 16)}Live status</h3><span class="tiny muted" id="upd">Updated ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · next in 8 min</span><button class="btn ghost sm" id="rf">${icon("refresh", 14)}Refresh</button></div>
       <div class="grid g3" style="gap:10px;padding-bottom:12px">
         <div><div class="tiny muted">Driver</div><b class="row" style="gap:7px;color:var(--ink)"><span class="dot ${lv.driver?.active ? "on" : ""}"></span>${lv.driver?.active ? esc(lv.driver.name || "Driver") + " connected" : lv.driver?.joined ? "Driver left" : "Not joined yet"}</b>
-          <div class="tiny muted">${lv.driver?.last_gps ? "last GPS " + fmtAgo(lv.driver.last_gps) : "no GPS from the driver yet"}${lv.driver?.phone ? " · " + esc(lv.driver.phone) : ""}</div></div>
+          <div class="tiny muted">${lv.driver?.last_gps ? "last GPS " + fmtAgo(lv.driver.last_gps) : "no GPS from the driver yet"}</div>${lv.driver?.phone ? `<div class="row" style="gap:6px;margin-top:8px"><a class="btn ghost sm" href="tel:${esc(lv.driver.phone.replace(/\s/g, ""))}">${icon("phone", 14)}${esc(lv.driver.phone)}</a><a class="btn ghost sm" target="_blank" href="https://wa.me/${esc(waNumber(lv.driver.phone))}">WhatsApp</a></div>` : ""}</div>
         <div><div class="tiny muted">Position</div><b>${lv.position ? `${lv.position[1].toFixed(4)}, ${lv.position[2].toFixed(4)}` : "–"}</b><div class="tiny muted">${lv.position ? (lv.position[3] != null ? Math.round(lv.position[3]) + " km/h · " : "") + fmtAgo(lv.position[0] * 1000) : ""}</div></div>
         <div><div class="tiny muted">Hotspot</div><b>${lost.length ? `lost ${lost.length}× this trip` : "no drops so far"}</b></div></div>
       <div class="lst">${lv.devices.map(d => `<div class="small"><b class="grow">${esc(d.name)}${d.label ? ` <span class="muted">(${esc(d.label)})</span>` : ""}</b>
         ${linkPill(d.link)}<span class="muted">${d.last_upload ? "synced " + fmtAgo(d.last_upload) : "not synced yet"}</span><span>${batIcon(d.battery)}</span>${d.driver_ble?.connected && Date.now() - d.driver_ble.t < 15 * 60000 ? `<span class="pill info">Driver's phone nearby</span>` : ""}</div>`).join("")}</div></div>` : ""}
+    ${!shared && (t.driver?.joined || lv?.driver?.joined || live) ? `<div class="card" id="chat" style="margin-bottom:16px"></div>` : ""}
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:16px">${rep.summary.map(s => `<div class="card"><div class="row"><div class="grade ${s.grade}">${s.grade}</div><div class="grow"><b style="color:var(--ink)">${esc(s.name)}</b><div class="tiny muted">${esc(s.label || "")} · score ${s.score}/100</div></div></div>
       <div class="kv small" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2)"><b>Hard knocks</b><span>${s.bad} (of ${s.shocks} knocks), peak ${s.peak_g} g</span><b>Temperature</b><span>${s.temp_avg ?? "–"} °C avg, ${s.temp_min ?? "–"}–${s.temp_max ?? "–"} °C</span>
       <b>Time too warm</b><span>${s.minutes_warm} min</span><b>Max squeeze</b><span>${s.squeeze_max}%</span><b>Hotspot lost</b><span>${s.lost_count || 0}× · ${s.offline_minutes || 0} min offline</span><b>Readings</b><span>${s.rows}</span></div></div>`).join("") || `<div class="card muted small">No berries on this trip.</div>`}</div>
@@ -664,6 +665,7 @@ async function viewTrip(id, shared = false) {
   if (shared) return;
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
   on("#dcode", () => driverCodeModal(t));
+  if ($("#chat")) driverChat(id, live, lv);
   on("#rf", () => viewTrip(id));
   if (live && store.get("showDriverCode") === t.id) { store.del("showDriverCode"); driverCodeModal(t); }
   on("#end", async () => { if (!confirm("End this trip? The driver's code stops working.")) return; await tracker.stop(); await api(`/trips/${id}/end`, { body: {} }); toast("Trip ended"); viewTrip(id); });
@@ -682,11 +684,65 @@ async function viewTrip(id, shared = false) {
   }
 }
 
+/* ---------------- messages with the driver ----------------
+   The driver's app reads the owner's messages aloud, translated into the driver's language;
+   the driver replies by typing or with one-tap replies. Replies are shown here with an English
+   translation when they were written in another language. */
+const LANG_NAME = { en: "English", hi: "Hindi", gu: "Gujarati", mr: "Marathi" };
+const waNumber = p => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d; };
+const OWNER_QUICK = ["Please call me", "Where are you now?", "Drive slowly on bad roads", "Please stop and check the crates", "Keep your hotspot on", "Thank you"];
+async function driverChat(id, live, lv) {
+  const box = $("#chat"); if (!box) return;
+  clearInterval(window.__chatPoll);
+  const st = { msgs: [], since: 0, orig: new Set() };
+  box.innerHTML = `<div class="row" style="margin-bottom:10px"><h3 class="grow" style="margin:0;display:flex;align-items:center;gap:8px">${icon("message", 16)}Messages with the driver <span class="badge-n hide" id="chatN"></span></h3><span class="tiny muted" id="chatLang"></span></div>
+    <div class="chat-list" id="chatList"><div class="empty small"><span class="spin"></span></div></div>
+    ${live ? `<div class="chips" id="chatQuick">${OWNER_QUICK.map(q => `<button class="chip" type="button">${esc(q)}</button>`).join("")}</div>
+    <form class="row" id="chatForm" style="gap:8px;flex-wrap:nowrap"><input id="chatIn" maxlength="500" placeholder="Write to the driver…" autocomplete="off"><button class="btn" id="chatSend">${icon("send", 15)}Send</button></form>` : `<p class="tiny muted" style="margin:8px 0 0">The trip has ended, so the driver can no longer receive messages.</p>`}`;
+  const list = $("#chatList", box);
+  const bubble = m => {
+    const mine = m.from === "owner", showOrig = st.orig.has(m.id);
+    const body = mine ? m.text : (showOrig || !m.translated ? m.text : m.shown);
+    const tick = mine ? (m.read_driver ? `<span title="Read by the driver">${icon("check", 12)}${icon("check", 12)}</span>` : `<span title="Sent">${icon("check", 12)}</span>`) : "";
+    return `<div class="msg ${mine ? "me" : "them"}"><div class="b">${esc(body)}${m.quick ? ` <span class="tiny muted">· quick reply</span>` : ""}</div>
+      <div class="m">${fmtAgo(m.t)}${!mine && m.translated ? ` · <a href="#" data-orig="${m.id}">${showOrig ? "show translation" : "translated from " + (LANG_NAME[m.lang] || m.lang) + " · show original"}</a>` : ""} ${tick}</div></div>`;
+  };
+  const paint = () => {
+    list.innerHTML = st.msgs.length ? st.msgs.map(bubble).join("") : `<div class="small muted" style="padding:14px 4px">No messages yet. ${live ? "Your messages are read aloud to the driver in their language." : ""}</div>`;
+    list.scrollTop = list.scrollHeight;
+    list.querySelectorAll("[data-orig]").forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.orig; st.orig.has(k) ? st.orig.delete(k) : st.orig.add(k); paint(); });
+  };
+  const load = async () => {
+    try {
+      const j = await api(`/trips/${id}/messages?lang=en${st.since ? "&since=" + st.since : ""}`);
+      if (!st.since) st.msgs = j.messages; else for (const m of j.messages) { const i = st.msgs.findIndex(x => x.id === m.id); i >= 0 ? st.msgs[i] = m : st.msgs.push(m); }
+      if (st.msgs.length) st.since = Math.max(...st.msgs.map(m => m.t)) - 1;
+      const d = j.driver;
+      $("#chatLang", box).textContent = d ? `${d.name || "Driver"} reads in ${LANG_NAME[d.lang] || "English"}${d.active ? "" : " · not in the app right now"}` : "";
+      paint();
+    } catch (e) { list.innerHTML = `<div class="small muted">${esc(e.message)}</div>`; }
+  };
+  // refresh read ticks every so often (they change on old messages, which `since` skips)
+  let n = 0;
+  const poll = async () => { if (!document.body.contains(box)) { clearInterval(window.__chatPoll); return; } if (++n % 6 === 0) st.since = 0; await load(); };
+  await load();
+  if (!live) return;
+  window.__chatPoll = setInterval(poll, 10000);
+  const send = async text => {
+    text = text.trim(); if (!text) return;
+    const b = $("#chatSend", box); busy(b, true);
+    try { const r = await api(`/trips/${id}/messages`, { body: { text } }); st.msgs.push(r.message); paint(); $("#chatIn", box).value = ""; }
+    catch (e) { toast(e.message); } finally { busy(b, false); }
+  };
+  $("#chatForm", box).onsubmit = e => { e.preventDefault(); send($("#chatIn", box).value); };
+  $("#chatQuick", box).querySelectorAll(".chip").forEach(c => c.onclick = () => send(c.textContent));
+}
+
 async function viewAlerts() {
   shell("Alerts", `<div class="empty"><span class="spin"></span></div>`, `<button class="btn ghost" id="rd">${icon("check", 15)}Mark all read</button>`);
   const j = await api("/alerts");
   $("#view").innerHTML = j.alerts.length ? `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>When</th><th>Berry</th><th>Alert</th><th></th></tr>
-    ${j.alerts.map(a => `<tr style="${a.read ? "" : "font-weight:600"}"><td class="small">${fmtTime(a.t)}</td><td>${esc(a.name)}</td><td><span class="pill ${a.level === "bad" ? "bad" : "warn"}" style="text-transform:capitalize;margin-right:6px">${a.kind}</span> ${esc(a.text)}</td><td style="text-align:right"><a href="#/berry/${a.device}" class="small" style="display:inline-flex;align-items:center;gap:4px">View berry${icon("arrow-right", 13)}</a></td></tr>`).join("")}</table></div>`
+    ${j.alerts.map(a => `<tr style="${a.read ? "" : "font-weight:600"}"><td class="small">${fmtTime(a.t)}</td><td>${esc(a.name)}</td><td><span class="pill ${a.level === "bad" ? "bad" : a.level === "info" ? "info" : "warn"}" style="text-transform:capitalize;margin-right:6px">${a.kind}</span> ${esc(a.text)}</td><td style="text-align:right">${a.trip ? `<a href="#/trip/${a.trip}" class="small" style="display:inline-flex;align-items:center;gap:4px">Open chat${icon("arrow-right", 13)}</a>` : `<a href="#/berry/${a.device}" class="small" style="display:inline-flex;align-items:center;gap:4px">View berry${icon("arrow-right", 13)}</a>`}</td></tr>`).join("")}</table></div>`
     : `<div class="card empty"><div class="big">${icon("bell")}</div><b>No alerts yet</b>Alerts appear here when a berry is knocked hard, crushed or gets too warm.</div>`;
   $("#rd").onclick = async () => { await api("/alerts/read", { body: {} }); unread = 0; viewAlerts(); };
 }

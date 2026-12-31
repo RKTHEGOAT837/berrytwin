@@ -6,10 +6,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Palette, R, RB, useC, useStyles } from "../theme";
 import { useT } from "../i18n";
 import { Btn, Icon } from "../ui";
-import { ApiError, join } from "../api";
+import { ApiError, join, phoneOk } from "../api";
 
 export default function Join({ onJoined, onHelp, notice }: { onJoined: () => void; onHelp: () => void; notice?: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const C = useC();
   const s = useStyles(makeStyles);
   const [code, setCode] = useState("");
@@ -23,10 +23,11 @@ export default function Join({ onJoined, onHelp, notice }: { onJoined: () => voi
   const go = async () => {
     setErr("");
     if (code.length !== 6) { setErr(t("badCode")); return; }
+    if (!phoneOk(phone)) { setErr(t("badPhone")); return; }
     setBusy(true);
     try {
       await AsyncStorage.multiSet([["btd.name", name.trim()], ["btd.phone", phone.trim()]]);
-      await join(code, name.trim(), phone.trim());
+      await join(code, name.trim(), phone.trim(), lang);
       onJoined();
     } catch (e: any) {
       setErr(e instanceof ApiError && e.offline ? t("noNet") : e?.message || t("err"));

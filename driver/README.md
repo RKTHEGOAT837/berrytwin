@@ -6,7 +6,7 @@ The truck driver's app. It does **one thing**: join the trip and show its status
   "Maximise Compatibility"), type the trip code, allow location "all the time", watch the berries.
   English / हिंदी / ગુજરાતી (also switchable from the **A / अ / અ** button). **Watch setup video**
   plays `https://berrytwin.netlify.app/media/berry-setup.mp4` in-app (expo-av) and falls back to the browser.
-- **Join**: 6-character code from the owner (auto uppercase) + name + optional phone →
+- **Join**: 6-character code from the owner (auto uppercase) + name + phone (required, ≥ 10 digits) + UI language →
   `POST /api/driver/join`. The `driver_token` is kept in the secure store.
 - **Status** (the only main screen): trip name, from → to, vehicle; **Recording route** (GPS on/off,
   last fix, points waiting to send); **Hotspot** reminder; every berry on the trip (label, online / last seen,
@@ -17,6 +17,15 @@ The truck driver's app. It does **one thing**: join the trip and show its status
   **Send readings now** (BLE `dump` → `POST /api/driver/upload/<id>` in chunks of 2000 → BLE `ack` only after
   the server accepted them). `POST /api/driver/ble` heartbeats every 60 s while connected (and `connected:false`
   on disconnect). **Keep screen on** switch. **End my trip** (confirmation → `POST /api/driver/leave`).
+- **Messages** (v2.2, `src/screens/Messages.tsx`, `src/speech.ts`): chat with the owner. Owner messages arrive
+  already translated into the driver's language (`shown`, "Translated · show original"), are **read aloud**
+  (expo-speech, hi-IN / gu-IN / en-IN, "Message from <owner>: …"; falls back to the phone's default voice with a
+  one-time hint) and vibrate. Speaker button on every bubble; "Read messages aloud" switch (default on).
+  Big one-tap quick replies (`quick` ids ok, reached, traffic, delay, stopped, problem, call_me) + text box
+  (keyboard mic for speaking). Polls `GET /api/driver/messages?since=` every 8 s while open; the Status screen's
+  60 s `/driver/trip?lang=` poll fetches and speaks new ones when `unread` > 0 and shows a banner + badge.
+  The last spoken message is kept in AsyncStorage, so nothing is spoken twice. **My details** sheet edits
+  name/phone (`POST /api/driver/profile`); changing the language posts `{lang}` too.
 - **GPS**: starts right after joining (Android foreground-service notification
   "BerryTwin is recording the trip"; iOS background location). Fixes every ~10 s / 20 m are buffered in
   AsyncStorage and sent to `POST /api/driver/gps` every 60 s (from the background task and from a
@@ -24,13 +33,13 @@ The truck driver's app. It does **one thing**: join the trip and show its status
   next launch. Recording stops when the trip is over (`/driver/trip` says `status:"done"`, or any driver call
   answers 401/410) or the driver ends it.
 
-Code: `src/App.tsx` (flow), `src/screens/{Walkthrough,Join,Status,VideoModal}.tsx`, `src/api.ts`,
+Code: `src/App.tsx` (flow), `src/screens/{Walkthrough,Join,Status,Messages,VideoModal}.tsx`, `src/api.ts`, `src/speech.ts`,
 `src/gps.ts` (background task), `src/ble.ts` (Berry over react-native-ble-plx), `src/i18n.tsx`, `src/theme.ts`.
 Protocol and endpoints: `../docs/CONTRACT.md`.
 
 | | |
 |---|---|
-| App name | BerryTwin Driver, version 2.1.0 |
+| App name | BerryTwin Driver, version 2.2.0 (Android versionCode 3) |
 | Bundle id / package | `in.khetlabs.berrytwin.driver` (iOS + Android) |
 | Scheme | `berrytwindriver://` |
 | Expo | SDK 52, React Native 0.76.9, TypeScript |

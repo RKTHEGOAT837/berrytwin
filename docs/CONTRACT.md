@@ -40,3 +40,19 @@ Serial (USB, 115200): boot line `BerryTwin <fw> id <id> boot <n> mpu <0|1> paire
 ## Media
 - Setup video: `site/media/berry-setup.mp4` (+ `site/media/berry-setup.jpg` poster). Live URL https://berrytwin.netlify.app/media/berry-setup.mp4. Every app embeds/links it.
 - Walkthrough: every app shows a 4–6 step first-run walkthrough (skippable, can be reopened from Help/Settings).
+
+## Owner ↔ driver messages (v2.2)
+Languages: `en`, `hi`, `gu`, `mr`. Each message is translated once per language on the server (free MyMemory service); if translation is unavailable, `translated` is false and `shown` is the original.
+Message object: `{ id, t (ms), from: "owner"|"driver", text (original), lang, shown (text in the reader's language), translated, quick, read_owner, read_driver }`.
+
+Driver (Authorization: Bearer drv_…):
+- `GET /api/driver/trip?lang=hi` → also returns `unread` (owner messages not yet read), `owner: {name, org}`, `phone`. Passing `lang` saves the driver's language on the trip.
+- `GET /api/driver/messages?lang=hi&since=<ms>` → `{messages, lang, ended}`; marks owner messages read. Without `since`, the last 100.
+- `POST /api/driver/messages {text, lang, quick?}` → `{message}`. `quick` is an id for a canned reply (ok, reached, traffic, delay, stopped, problem, call_me).
+- `POST /api/driver/profile {name?, phone?, lang?}` → updates what the owner sees.
+- `POST /api/driver/join {code, name, phone, lang}` — phone is now required by the apps.
+
+Owner (session):
+- `GET /api/trips/:id/messages?lang=en&since=<ms>` → `{messages, lang, driver: {name, phone, lang, active, joined}}`; marks driver messages read.
+- `POST /api/trips/:id/messages {text}` → `{message, driver_lang}`.
+- `GET /api/trips/:id/live` → also `unread_messages`, `driver.phone`, `driver.lang`.

@@ -94,7 +94,7 @@ const le = rp2.link_events; ok(le.length >= 2 && le[0].kind === "lost" && le[0].
 await call(`/trips/${trip2.id}/end`, {}, s2);
 const after = await call("/driver/gps", { points: g2 }, D); ok(after.error, "driver blocked after trip end: " + after.error);
 ok((await call("/driver/join", { code: dc.code })).error, "old code dead after end");
-ok((await call("/app/latest?platform=driver_android")).latest === "2.1.0", "driver release channel");
+ok((await call("/app/latest?platform=driver_android")).latest === JSON.parse(fs.readFileSync("site/releases.json")).driver_android.version, "driver release channel");
 // ---------- website = simulation: owner sign-in only from the apps ----------
 const web = await (await fetch(B + "/auth/request", { method: "POST", headers: { "content-type": "application/json", "x-bt-client": "web/2.1.0" }, body: JSON.stringify({ email: "x@test.in" }) })).json();
 ok(web.app_only, "website sign-in refused: " + web.error.slice(0, 50));

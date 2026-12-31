@@ -24,19 +24,32 @@ jobs:
         working-directory: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v4
+      - name: Skip if this version is already published
+        # Rebuilding an unchanged version would replace its APK and break the checksum the apps verify.
+        run: |
+          V=$(node -p "require('./package.json').version")
+          code=$(curl -s -o /dev/null -w "%{http_code}" -I -L "https://github.com/${{ github.repository }}/releases/download/v$V/${{ matrix.out }}-$V.apk")
+          if [ "$code" = "200" ]; then echo "SKIP=1" >> $GITHUB_ENV; echo "${{ matrix.out }} $V is already published, skipping"; fi
       - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
         with: { node-version: 20, cache: npm, cache-dependency-path: "${{ matrix.app }}/package-lock.json" }
       - uses: actions/setup-java@v4
+        if: env.SKIP != '1'
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+        if: env.SKIP != '1'
       - run: npm ci
+        if: env.SKIP != '1'
       - name: Generate the native Android project
+        if: env.SKIP != '1'
         run: npx expo prebuild --platform android --no-install --clean
         env: { EXPO_NO_TELEMETRY: 1 }
       - name: Build the release APK
+        if: env.SKIP != '1'
         working-directory: ${{ matrix.app }}/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
       - name: Name and checksum
+        if: env.SKIP != '1'
         run: |
           V=$(node -p "require('./package.json').version")
           echo "V=$V" >> $GITHUB_ENV
@@ -44,8 +57,10 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk ../dist/${{ matrix.out }}-$V.apk
           (cd ../dist && sha256sum ${{ matrix.out }}-$V.apk > ${{ matrix.out }}-$V.apk.sha256)
       - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
         with: { name: "${{ matrix.out }}-apk", path: "dist/*" }
       - uses: softprops/action-gh-release@v2
+        if: env.SKIP != '1'
         with:
           tag_name: v${{ env.V }}
           name: BerryTwin ${{ env.V }}

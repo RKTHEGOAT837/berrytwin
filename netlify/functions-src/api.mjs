@@ -448,6 +448,75 @@ function driverDev(d) {
   return { id: p.id, name: p.name, online: p.online, last_seen: p.last_seen, battery: p.battery, fw: p.fw, link: p.link,
            last_upload: p.last_upload, lost_since: p.lost_since, unsent_hint: null };
 }
+/* ---------------- owner <-> driver messages ----------------
+   Stored per trip at msg/<trip>: [{id, t, from: "owner"|"driver", text, lang, tr: {en, hi, gu, ...}, quick, read_owner, read_driver}].
+   Each message is translated once per language and the translation is kept, using the free
+   MyMemory service (no key). If translation is unavailable the original text is shown. */
+const MSG_LANGS = ["en", "hi", "gu", "mr"];
+function detectLang(text) {
+  if (/[\u0A80-\u0AFF]/.test(text)) return "gu";          // Gujarati script
+  if (/[\u0900-\u097F]/.test(text)) return "hi";          // Devanagari (Hindi; Marathi uses it too)
+  return "en";
+}
+async function translate(text, from, to) {
+  if (!text || from === to) return text;
+  const key = "tr/" + await sha256(from + ">" + to + ":" + text);
+  const hit = await get(key);
+  if (hit) return hit.t;
+  try {
+    const u = new URL("https://api.mymemory.translated.net/get");
+    u.searchParams.set("q", text.slice(0, 480)); u.searchParams.set("langpair", from + "|" + to);
+    const de = env("BREVO_SENDER_EMAIL"); if (de) u.searchParams.set("de", de);
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(u, { signal: ctl.signal }); clearTimeout(tm);
+    const j = await r.json();
+    let out = j?.responseData?.translatedText;
+    if (!out || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR/i.test(out) || +j?.responseStatus >= 400) return null;
+    out = String(out).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    await set(key, { t: out, at: now() });
+    return out;
+  } catch { return null; }
+}
+async function msgIn(m, lang) {
+  // the message as one side should see it: original + translation into `lang` when it differs
+  if (!lang || m.lang === lang) return { ...m, shown: m.text, translated: false };
+  if (!(m.tr && m.tr[lang])) {
+    const tr = await translate(m.text, m.lang || "en", lang);
+    if (tr) { m.tr = { ...(m.tr || {}), [lang]: tr }; m._dirty = true; }
+  }
+  const shown = m.tr?.[lang];
+  return { ...m, shown: shown || m.text, translated: !!shown };
+}
+function msgOut(m) { const { _dirty, tr, ...rest } = m; return rest; }
+async function readMessages(tripId) { return (await get("msg/" + tripId)) || []; }
+async function addMessage(trip, from, text, lang, quick) {
+  const list = await readMessages(trip.id);
+  const m = { id: rand(6), t: now(), from, text, lang: MSG_LANGS.includes(lang) ? lang : detectLang(text), quick: quick || null,
+              read_owner: from === "owner", read_driver: from === "driver" };
+  // translate right away for the other side, so their next poll is instant
+  const other = from === "owner" ? (trip.driver?.lang || "en") : (trip.owner_lang || "en");
+  if (other !== m.lang) { const tr = await translate(text, m.lang, other); if (tr) m.tr = { [other]: tr }; }
+  list.push(m);
+  await set("msg/" + trip.id, list.slice(-500));
+  return m;
+}
+async function listFor(trip, side, lang, since) {
+  const list = await readMessages(trip.id);
+  let dirty = false, out = [];
+  const view = since ? list.filter(m => m.t > since) : list.slice(-100);
+  for (const m of view) { const x = await msgIn(m, lang); if (m._dirty) { dirty = true; delete m._dirty; } out.push(msgOut(x)); }
+  for (const m of list) {
+    if (side === "owner" && m.from === "driver" && !m.read_owner) { m.read_owner = now(); dirty = true; }
+    if (side === "driver" && m.from === "owner" && !m.read_driver) { m.read_driver = now(); dirty = true; }
+  }
+  if (dirty) await set("msg/" + trip.id, list);
+  return out;
+}
+async function unreadFor(tripId, side) {
+  const list = await readMessages(tripId);
+  return list.filter(m => side === "owner" ? (m.from === "driver" && !m.read_owner) : (m.from === "owner" && !m.read_driver)).length;
+}
+
 async function addGps(t, points) {
   const pts = (Array.isArray(points) ? points : []).slice(0, 5000)
     .map(p => [Math.round(+p[0]), +(+p[1]).toFixed(6), +(+p[2]).toFixed(6), p[3] == null ? null : +(+p[3]).toFixed(1), p[4] == null ? null : Math.round(+p[4])])
@@ -669,7 +738,7 @@ async function route(req, url, path, method, body, context) {
     const trip = dc && await get("trip/" + dc.trip);
     if (!trip || trip.end || !trip.driver || trip.driver.code !== code) return json(404, { error: "That trip code is not valid. Ask the owner for the code." });
     const token = "drv_" + rand(28);
-    trip.driver = { ...trip.driver, name: clean(body.name, 60) || trip.driver.name || "", phone: clean(body.phone, 20) || "", joined: now(), token_hash: await sha256(token) };
+    trip.driver = { ...trip.driver, name: clean(body.name, 60) || trip.driver.name || "", phone: clean(body.phone, 20).replace(/[^0-9+ ]/g, "") || trip.driver.phone || "", lang: MSG_LANGS.includes(body.lang) ? body.lang : (trip.driver.lang || "en"), joined: now(), token_hash: await sha256(token) };
     await set("trip/" + trip.id, trip);
     await set("drv/" + await sha256(token), { trip: trip.id, owner: trip.owner, issued: now() });
     return json(200, { ok: true, driver_token: token, trip: publicTripForDriver(trip) });
@@ -682,9 +751,38 @@ async function route(req, url, path, method, body, context) {
     if (path === "/driver/trip" && method === "GET") {
       const devices = [];
       for (const id of trip.devices || []) { const d = await get("dev/" + id); if (d) devices.push({ ...driverDev(d), label: (trip.labels || {})[id] || "" }); }
-      return json(200, { ok: true, trip: publicTripForDriver(trip), devices, server_time: now(), upload_interval_s: DEFAULT_CONFIG.upload_interval_s });
+      const lang = clean(url.searchParams.get("lang"), 5);
+      if (MSG_LANGS.includes(lang) && trip.driver.lang !== lang) { trip.driver.lang = lang; await set("trip/" + trip.id, trip); }
+      const own = await get("acct/" + trip.owner);
+      return json(200, { ok: true, trip: publicTripForDriver(trip), devices, server_time: now(), upload_interval_s: DEFAULT_CONFIG.upload_interval_s,
+        unread: await unreadFor(trip.id, "driver"), owner: { name: own?.name || "", org: own?.org || "" }, phone: trip.driver.phone || "" });
+    }
+    if (path === "/driver/messages" && method === "GET") {
+      const lang = MSG_LANGS.includes(clean(url.searchParams.get("lang"), 5)) ? clean(url.searchParams.get("lang"), 5) : (trip.driver.lang || "en");
+      const msgs = await listFor(trip, "driver", lang, +url.searchParams.get("since") || 0);
+      return json(200, { ok: true, messages: msgs, lang, ended: !!trip.end });
     }
     if (trip.end) return json(410, { error: "The owner has ended this trip.", ended: true });
+    if (path === "/driver/messages" && method === "POST") {
+      const text = clean(body.text, 500);
+      if (!text) return json(400, { error: "Write a message first." });
+      const lang = MSG_LANGS.includes(body.lang) ? body.lang : detectLang(text);
+      if (MSG_LANGS.includes(lang)) trip.driver.lang = trip.driver.lang || lang;
+      const m = await addMessage(trip, "driver", text, lang, clean(body.quick, 30));
+      trip.driver.last_msg = now(); await set("trip/" + trip.id, trip);
+      // show it in the owner's Alerts too, so a reply is noticed even when the trip page is closed
+      const ak = "alert/" + trip.owner; const al = (await get(ak)) || [];
+      al.push({ t: Math.floor(now() / 1000), kind: "message", level: "info", text: `${trip.driver.name || "Driver"}: ${(m.tr?.en || text).slice(0, 140)}`, trip: trip.id, name: trip.name, id: rand(5), read: false });
+      await set(ak, al.slice(-1000));
+      return json(200, { ok: true, message: msgOut({ ...m, shown: m.text, translated: false }) });
+    }
+    if (path === "/driver/profile" && method === "POST") {
+      if (body.name != null) trip.driver.name = clean(body.name, 60);
+      if (body.phone != null) trip.driver.phone = clean(body.phone, 20).replace(/[^0-9+ ]/g, "");
+      if (MSG_LANGS.includes(body.lang)) trip.driver.lang = body.lang;
+      await set("trip/" + trip.id, trip);
+      return json(200, { ok: true, name: trip.driver.name, phone: trip.driver.phone, lang: trip.driver.lang || "en" });
+    }
     if (path === "/driver/gps" && method === "POST") {
       const n = await addGps(trip, body.points);
       trip.driver.last_gps = now(); await set("trip/" + trip.id, trip);
@@ -924,12 +1022,27 @@ async function route(req, url, path, method, body, context) {
       return json(200, { ok: true, code, link: "https://berrytwin.netlify.app/driver/?code=" + code,
         message: `BerryTwin trip "${t.name}": install the BerryTwin Driver app, open it and enter code ${code}. Keep your phone hotspot ON for the whole trip.` });
     }
+    if (sub === "/messages" && method === "GET") {
+      const lang = MSG_LANGS.includes(clean(url.searchParams.get("lang"), 5)) ? clean(url.searchParams.get("lang"), 5) : "en";
+      if (t.owner_lang !== lang) { t.owner_lang = lang; await set("trip/" + id, t); }
+      const msgs = await listFor(t, "owner", lang, +url.searchParams.get("since") || 0);
+      return json(200, { ok: true, messages: msgs, lang,
+        driver: t.driver ? { name: t.driver.name || t.driver_name || "", phone: t.driver.phone || "", lang: t.driver.lang || "en", active: !!t.driver.token_hash, joined: t.driver.joined || null } : null });
+    }
+    if (sub === "/messages" && method === "POST") {
+      const text = clean(body.text, 500);
+      if (!text) return json(400, { error: "Write a message first." });
+      if (t.end) return json(400, { error: "This trip has ended." });
+      const m = await addMessage(t, "owner", text, MSG_LANGS.includes(body.lang) ? body.lang : null, null);
+      return json(200, { ok: true, message: msgOut({ ...m, shown: m.text, translated: false }), driver_lang: t.driver?.lang || "en" });
+    }
     if (sub === "/live" && method === "GET") {
       const gps = (await get("gps/" + id)) || [];
       const devices = [];
       for (const did of t.devices || []) { const d = await get("dev/" + did); if (d) devices.push({ ...driverDev(d), label: (t.labels || {})[did] || "", driver_ble: d.driver_ble || null, last: d.last || null }); }
       return json(200, { ok: true, trip: publicTrip(t), position: gps.length ? gps[gps.length - 1] : null, track_tail: gps.slice(-200),
-        driver: t.driver ? { name: t.driver.name || "", phone: t.driver.phone || "", joined: t.driver.joined || null, last_gps: t.driver.last_gps || null, active: !!t.driver.token_hash } : null,
+        driver: t.driver ? { name: t.driver.name || "", phone: t.driver.phone || "", lang: t.driver.lang || "en", joined: t.driver.joined || null, last_gps: t.driver.last_gps || null, active: !!t.driver.token_hash } : null,
+        unread_messages: await unreadFor(t.id, "owner"),
         devices, updated: now(), next_update_s: DEFAULT_CONFIG.upload_interval_s });
     }
     if (sub === "/end" && method === "POST") {

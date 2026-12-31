@@ -1,13 +1,15 @@
-/* The only main screen: trip, route recording, hotspot reminder, berries, Bluetooth. */
+/* The main screen: trip, messages, route recording, hotspot reminder, berries, Bluetooth. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, AppState, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { Palette, R, hhmm, toMs, useC, useStyles } from "../theme";
+import { Palette, R, RB, hhmm, toMs, useC, useStyles } from "../theme";
 import { LANGS, useT } from "../i18n";
 import { Btn, Card, Dot, Icon, IconName, Pill } from "../ui";
-import { ApiError, Dev, TripResp, bleHeartbeat, cachedTrip, fetchTrip, isTripOver, leave, uploadRows } from "../api";
+import { ApiError, Dev, Msg, TripResp, bleHeartbeat, cachedTrip, fetchTrip, getMessages, isTripOver, leave, phoneOk, updateProfile, uploadRows } from "../api";
+import { announce, msgText, useReadAloud, useVoiceHint } from "../speech";
+import Messages from "./Messages";
 import { SEND_EVERY_MS, flush, gpsStatus, startTracking, stopTracking, tripEndedInBackground } from "../gps";
 import { Berry, BerryInfo, BleError, Found, advName, scan } from "../ble";
 
@@ -31,6 +33,18 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
   const [awake, setAwake] = useState(false);
   const [, tick] = useState(0);
 
+  // messages
+  const [msgOpen, setMsgOpen] = useState(false);
+  const [unseen, setUnseen] = useState(0);              // owner messages fetched here but not opened yet
+  const [banner, setBanner] = useState<Msg | null>(null);
+  const [details, setDetails] = useState(false);
+  const [aloud, setAloud] = useReadAloud();
+  const [hint, dismissHint] = useVoiceHint();
+  const langRef = useRef(lang); langRef.current = lang;
+  const tRef = useRef(t); tRef.current = t;
+  const msgOpenRef = useRef(false); msgOpenRef.current = msgOpen;
+  const checking = useRef(false);
+
   // Bluetooth
   const berry = useRef<Berry | null>(null);
   const [bInfo, setBInfo] = useState<BerryInfo | null>(null);
@@ -47,17 +61,42 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
     onEnded(why);
   }, [onEnded]);
 
+  /** The owner wrote while the Messages screen is closed: fetch, vibrate, read aloud, show a banner.
+      (Fetching marks them read for the owner — they have been read aloud to the driver.) */
+  const checkNew = useCallback(async (ownerName: string) => {
+    if (checking.current || msgOpenRef.current) return;
+    checking.current = true;
+    try {
+      const l = langRef.current;
+      const j = await getMessages(l);
+      const fresh = await announce(j.messages, l, ownerName ? tRef.current("msgFrom", { name: ownerName }) : tRef.current("msgFromOwner"));
+      if (fresh.length && !msgOpenRef.current) { setUnseen(n => n + fresh.length); setBanner(fresh[fresh.length - 1]); }
+    } catch (e) { if (isTripOver(e)) finish("done"); }
+    finally { checking.current = false; }
+  }, [finish]);
+
   const load = useCallback(async () => {
     try {
-      const j = await fetchTrip();
+      const j = await fetchTrip(langRef.current);
       setData(j); setOffline(false); setFetchedAt(Date.now());
       if (j.server_time) setSkew(Date.now() - toMs(j.server_time)!);
-      if (j.trip.status === "done" || j.trip.end) finish("done");
+      if (j.trip.status === "done" || j.trip.end) { finish("done"); return; }
+      if (j.unread && !msgOpenRef.current) checkNew(j.owner?.name || "");
     } catch (e) {
       if (isTripOver(e)) finish("done");
       else if (e instanceof ApiError && e.offline) setOffline(true);
     }
-  }, [finish]);
+  }, [finish, checkNew]);
+
+  // tell the owner's side which language to translate into
+  const firstLang = useRef(true);
+  useEffect(() => {
+    if (firstLang.current) { firstLang.current = false; return; }
+    updateProfile({ lang }).catch(e => { if (isTripOver(e)) finish("done"); });
+  }, [lang]);
+
+  const openMessages = () => { setUnseen(0); setBanner(null); setMsgOpen(true); };
+  const closeMessages = () => { setMsgOpen(false); setUnseen(0); load(); };
 
   const loadGps = useCallback(async () => {
     setGps(await gpsStatus());
@@ -178,6 +217,8 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
   };
 
   const trip = data?.trip;
+  const ownerName = data?.owner?.name || "";
+  const badge = Math.max(unseen, msgOpen ? 0 : data?.unread || 0);
   const devices = data?.devices || [];
   const gpsOk = !!gps?.on && (!gps.lastFix || Date.now() - gps.lastFix < 5 * 60_000);
   const connectedDevId = bInfo?.id;
@@ -229,6 +270,34 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
             {offline ? t("noNet") : `${t("updated")} ${hhmm(fetchedAt)} · ${t("refresh")}`}
           </IconLine>
         </Card>
+
+        {/* new message banner */}
+        {banner ? (
+          <Pressable onPress={openMessages} style={({ pressed }) => [s.banner, pressed && { backgroundColor: C.dark }]} accessibilityRole="button">
+            <View style={s.row}>
+              <Icon name="message" size={22} color="#fff" width={2} />
+              <Text style={s.bannerH}>{t("newMsgBanner")}</Text>
+            </View>
+            <Text style={s.bannerT} numberOfLines={2}>{msgText(banner)}</Text>
+          </Pressable>) : null}
+
+        {/* messages */}
+        <Pressable onPress={openMessages} accessibilityRole="button" accessibilityLabel={t("messages")}
+          style={({ pressed }) => [s.msgCard, pressed && { backgroundColor: C.line2 }]}>
+          <View style={[s.badge, { backgroundColor: C.soft }]}><Icon name="message" size={24} color={C.berry} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.big}>{t("messages")}</Text>
+            {ownerName ? <Text style={s.small} numberOfLines={1}>{t("owner")} · {ownerName}</Text> : null}
+          </View>
+          {badge ? <View style={s.unread}><Text style={s.unreadT}>{badge > 99 ? "99+" : badge}</Text></View> : null}
+          <Icon name="chevron-right" size={22} color={C.faint} />
+        </Pressable>
+        {hint ? (
+          <View style={s.hint}>
+            <Icon name="info" size={20} color={C.info} />
+            <Text style={s.hintT}>{t("noVoice", { lang: LANGS.find(l => l.id === hint)?.label || hint })}</Text>
+            <Pressable onPress={dismissHint} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("close")}><Icon name="x" size={18} color={C.info} /></Pressable>
+          </View>) : null}
 
         {/* route recording */}
         <Card style={gpsOk ? undefined : { backgroundColor: C.badBg, borderColor: C.badLine }}>
@@ -290,7 +359,20 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         {!devices.length && !bInfo ? <Btn kind="ghost" icon="bluetooth" title={t("connectBle")} busy={bBusy === "*"} onPress={() => connect()} /> : null}
         {bMsg && !bBusy ? <Text style={[s.small, { textAlign: "center", marginBottom: 10 }]}>{bMsg}</Text> : null}
 
-        {/* keep awake + end */}
+        {/* my details, read aloud, keep awake, end */}
+        <Pressable onPress={() => setDetails(true)} accessibilityRole="button" style={({ pressed }) => [s.msgCard, pressed && { backgroundColor: C.line2 }]}>
+          <Icon name="user" size={22} color={C.muted} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={[s.line, { marginTop: 0 }]}>{t("myDetails")}</Text>
+            {data?.phone ? <Text style={s.small}>{data.phone}</Text> : null}
+          </View>
+          <Icon name="chevron-right" size={22} color={C.faint} />
+        </Pressable>
+        <Card style={s.rowCard}>
+          <Icon name="volume" size={22} color={C.muted} />
+          <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }]}>{t("readAloud")}</Text>
+          <Switch value={aloud} onValueChange={setAloud} trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
+        </Card>
         <Card style={s.rowCard}>
           <Icon name="sun" size={22} color={C.muted} />
           <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }]}>{t("keepAwake")}</Text>
@@ -298,7 +380,61 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         </Card>
         <Btn kind="danger" icon="log-out" title={t("endTrip")} onPress={endTrip} style={{ marginTop: 6, marginBottom: 30 }} />
       </ScrollView>
+      <Messages visible={msgOpen} onClose={closeMessages} ownerName={ownerName} onTripOver={() => { setMsgOpen(false); finish("done"); }} />
+      <DetailsSheet visible={details} phone={data?.phone || ""} onClose={() => setDetails(false)}
+        onSaved={p => setData(d => (d ? { ...d, phone: p } : d))} onTripOver={() => { setDetails(false); finish("done"); }} />
     </SafeAreaView>
+  );
+}
+
+/** "My details": the name and phone number the owner sees. */
+function DetailsSheet({ visible, phone: serverPhone, onClose, onSaved, onTripOver }: {
+  visible: boolean; phone: string; onClose: () => void; onSaved: (phone: string) => void; onTripOver: () => void;
+}) {
+  const { t } = useT();
+  const C = useC();
+  const s = useStyles(makeStyles);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!visible) return;
+    setErr("");
+    AsyncStorage.multiGet(["btd.name", "btd.phone"]).then(([[, n], [, p]]) => { setName(n || ""); setPhone(serverPhone || p || ""); });
+  }, [visible]);
+  const save = async () => {
+    setErr("");
+    if (!phoneOk(phone)) { setErr(t("badPhone")); return; }
+    setBusy(true);
+    try {
+      const j = await updateProfile({ name: name.trim(), phone: phone.trim() });
+      await AsyncStorage.multiSet([["btd.name", j.name ?? name.trim()], ["btd.phone", j.phone ?? phone.trim()]]);
+      onSaved(j.phone ?? phone.trim()); onClose();
+    } catch (e: any) {
+      if (isTripOver(e)) { onTripOver(); return; }
+      setErr(e instanceof ApiError && e.offline ? t("noNet") : e?.message || t("err"));
+    } finally { setBusy(false); }
+  };
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={s.sheetWrap}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t("close")} />
+        <View style={s.sheet}>
+          <View style={s.row}>
+            <Text style={[s.big, { flex: 1 }]}>{t("myDetails")}</Text>
+            <Pressable onPress={onClose} style={s.round} accessibilityRole="button" accessibilityLabel={t("close")}><Icon name="x" size={20} color={C.text} /></Pressable>
+          </View>
+          <Text style={s.small}>{t("myDetailsHelp")}</Text>
+          <Text style={s.label}>{t("yourName")}</Text>
+          <TextInput value={name} onChangeText={setName} style={s.input} maxLength={60} autoComplete="name" />
+          <Text style={s.label}>{t("yourPhone")}</Text>
+          <TextInput value={phone} onChangeText={v => setPhone(v.replace(/[^0-9+ ]/g, ""))} style={s.input} keyboardType="phone-pad" maxLength={20} autoComplete="tel" />
+          {err ? <Text style={s.errT}>{err}</Text> : null}
+          <Btn big title={t("save")} busy={busy} onPress={save} style={{ marginTop: 16 }} />
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -358,5 +494,18 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   stats: { flexDirection: "row", marginVertical: 12 },
   stat: { flex: 1, alignItems: "center" },
   statV: { fontSize: 24, fontWeight: "700", color: C.ink, height: 32 },
-  statK: { fontSize: 13, color: C.muted, textAlign: "center", marginTop: 2 }
+  statK: { fontSize: 13, color: C.muted, textAlign: "center", marginTop: 2 },
+  banner: { backgroundColor: C.berry, borderRadius: R, padding: 14, marginBottom: 12 },
+  bannerH: { flex: 1, color: "#fff", fontSize: 17, fontWeight: "700", marginLeft: 10 },
+  bannerT: { color: "#ffe4e6", fontSize: 16, marginTop: 6, lineHeight: 22 },
+  msgCard: { flexDirection: "row", alignItems: "center", backgroundColor: C.card, borderRadius: R, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: C.line },
+  unread: { minWidth: 28, height: 28, borderRadius: 14, backgroundColor: C.berry, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, marginRight: 8 },
+  unreadT: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  hint: { flexDirection: "row", alignItems: "flex-start", backgroundColor: C.infoBg, borderWidth: 1, borderColor: C.infoLine, borderRadius: R, padding: 12, marginBottom: 12 },
+  hintT: { flex: 1, color: C.info, fontSize: 15, marginHorizontal: 10, lineHeight: 21 },
+  sheetWrap: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)" },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 34, borderTopWidth: 1, borderColor: C.line },
+  label: { fontSize: 16, fontWeight: "600", color: C.text, marginTop: 14, marginBottom: 8 },
+  input: { fontSize: 19, color: C.ink, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, borderRadius: RB, paddingHorizontal: 16, paddingVertical: 14, minHeight: 54 },
+  errT: { color: C.bad, fontSize: 15, fontWeight: "600", marginTop: 12 }
 });

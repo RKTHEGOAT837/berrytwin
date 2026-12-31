@@ -12,7 +12,14 @@ const SS_OPTS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 export type Trip = { id: string; name: string; from?: string; to?: string; crop?: string; vehicle?: string; start?: number; end?: number | null; status: "live" | "done" | string };
 export type Dev = { id: string; name: string; label?: string; online: boolean; last_seen: number | null; battery: number | null; fw?: string;
   link: "ok" | "lost" | "unknown"; last_upload?: number | null; lost_since?: number | null };
-export type TripResp = { trip: Trip; devices: Dev[]; server_time: number };
+export type TripResp = { trip: Trip; devices: Dev[]; server_time: number;
+  unread?: number; owner?: { name: string; org: string }; phone?: string };
+/** One owner ↔ driver message (docs/CONTRACT.md → "Owner ↔ driver messages (v2.2)").
+    `shown` is already in the reader's language; `text` is the original. */
+export type Msg = { id: string; t: number; from: "owner" | "driver"; text: string; lang: string; shown?: string; translated?: boolean;
+  quick?: string | null; read_owner?: number | boolean; read_driver?: number | boolean };
+export const QUICK_IDS = ["ok", "reached", "traffic", "delay", "stopped", "problem", "call_me"] as const;
+export type QuickId = typeof QUICK_IDS[number];
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public offline = false) { super(message); }
@@ -45,14 +52,14 @@ export async function call<T = any>(method: "GET" | "POST", path: string, body?:
   return j as T;
 }
 
-export async function join(code: string, name: string, phone: string) {
-  const j = await call<{ driver_token: string; trip: Trip }>("POST", "/driver/join", { code, name: name || undefined, phone: phone || undefined }, null);
+export async function join(code: string, name: string, phone: string, lang?: string) {
+  const j = await call<{ driver_token: string; trip: Trip }>("POST", "/driver/join", { code, name: name || undefined, phone: phone || undefined, lang }, null);
   await setToken(j.driver_token);
   await AsyncStorage.setItem(TRIP_KEY, JSON.stringify({ trip: j.trip, devices: [], server_time: Date.now() }));
   return j;
 }
-export async function fetchTrip(): Promise<TripResp> {
-  const j = await call<TripResp>("GET", "/driver/trip");
+export async function fetchTrip(lang?: string): Promise<TripResp> {
+  const j = await call<TripResp>("GET", "/driver/trip" + (lang ? `?lang=${lang}` : ""));
   await AsyncStorage.setItem(TRIP_KEY, JSON.stringify(j));
   return j;
 }
@@ -61,3 +68,14 @@ export const bleHeartbeat = (device_id: string, connected: boolean, rssi?: numbe
   call("POST", "/driver/ble", { device_id, connected, rssi: rssi ?? undefined, bat: bat ?? undefined }).catch(() => null);
 export const uploadRows = (id: string, rows: any[], fw?: string, bat?: number | null) =>
   call<{ ok: boolean; accepted: number }>("POST", `/driver/upload/${id}`, { rows, fw, bat });
+
+/* ---- messages (v2.2) ---- */
+/** New messages after `since` (ms), or the last 100 without it. Marks the owner's messages read. */
+export const getMessages = (lang: string, since?: number) =>
+  call<{ messages: Msg[]; lang: string; ended: boolean }>("GET", `/driver/messages?lang=${lang}${since ? `&since=${since}` : ""}`);
+export const sendMessage = (text: string, lang: string, quick?: QuickId) =>
+  call<{ message: Msg }>("POST", "/driver/messages", { text, lang, quick });
+export const updateProfile = (p: { name?: string; phone?: string; lang?: string }) =>
+  call<{ name: string; phone: string; lang: string }>("POST", "/driver/profile", p);
+/** At least 10 digits (spaces and + allowed). */
+export const phoneOk = (p: string) => p.replace(/[^0-9]/g, "").length >= 10;

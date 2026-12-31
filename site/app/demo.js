@@ -133,6 +133,14 @@ function alerts() {
 export const DEMO_ACCOUNT = { email: "demo@berrytwin.app", name: "Demo Farmer", org: "Simulated Farms", role: "farmer", phone: "", created: Date.now() - 30 * 86400000, kits: ["demo"], settings: { alert_email: true }, sign_ins: 1 };
 const DENY = "This is the website simulation with made-up data. Download the BerryTwin app to do this with real berries.";
 
+const DEMO_CHAT = {};
+const DEMO_REPLIES = [["ठीक है, समझ गया।", "OK, understood."], ["अभी लोनावला के पास हूँ।", "I am near Lonavala right now."], ["ट्रैफिक में फँसा हूँ, 20 मिनट देर होगी।", "Stuck in traffic, I will be 20 minutes late."], ["हाँ, हॉटस्पॉट चालू है।", "Yes, the hotspot is on."]];
+function demoThread() {
+  const t = Date.now();
+  return [{ id: "a1", t: t - 50 * 60000, from: "owner", text: "Please drive slowly through the ghat section.", lang: "en", shown: "Please drive slowly through the ghat section.", translated: false, read_driver: t - 49 * 60000 },
+          { id: "a2", t: t - 48 * 60000, from: "driver", text: "ठीक है, धीरे चलाऊंगा।", lang: "hi", shown: "OK, I will drive slowly.", translated: true, quick: null, read_owner: true },
+          { id: "a3", t: t - 12 * 60000, from: "driver", text: "ढाबे पर 15 मिनट रुका हूँ।", lang: "hi", shown: "Stopped at a dhaba for 15 minutes.", translated: true, quick: "stopped", read_owner: true }];
+}
 export async function demoApi(path, opts = {}) {
   await new Promise(r => setTimeout(r, 120));
   const method = opts.method || (opts.body ? "POST" : "GET");
@@ -141,7 +149,7 @@ export async function demoApi(path, opts = {}) {
   if (p.startsWith("/app/latest") || p.startsWith("/firmware/latest")) {
     try { const r = await fetch("/api" + path); return await r.json(); } catch { return { ok: true }; }
   }
-  if (method !== "GET" && !["/alerts/read"].includes(p)) throw new Error(DENY);
+  if (method !== "GET" && !["/alerts/read"].includes(p) && !/^\/trips\/sim[a-z0-9]+\/messages$/.test(p)) throw new Error(DENY);
   if (p === "/me") return { ok: true, account: DEMO_ACCOUNT, slots: 2, paired: 2, notice: null, admin: false };
   if (p === "/devices") return { ok: true, devices: BERRIES.map(devNow), slots: 2 };
   if ((m = p.match(/^\/devices\/([0-9a-f]{12})$/))) return { ok: true, device: devNow(BERRIES.find(b => b.id === m[1]) || BERRIES[0]) };
@@ -156,8 +164,20 @@ export async function demoApi(path, opts = {}) {
   if ((m = p.match(/^\/trips\/(sim[a-z0-9]+)\/live$/))) {
     const t = trips().find(x => x.id === m[1]); const g = gpsOf(t);
     return { ok: true, trip: pubTrip(t), position: g[g.length - 1] || null, track_tail: g.slice(-200),
-      driver: { name: "Sunil (simulated)", phone: "", joined: t.start * 1000, last_gps: Date.now() - 40000, active: true },
+      driver: { name: "Sunil (simulated)", phone: "+91 00000 00000", lang: "hi", joined: t.start * 1000, last_gps: Date.now() - 40000, active: true },
       devices: BERRIES.map(b => ({ ...devNow(b), label: b.label })), updated: Date.now(), next_update_s: 480 };
+  }
+  if ((m = p.match(/^\/trips\/(sim[a-z0-9]+)\/messages$/))) {
+    // a short pretend conversation; the simulated driver answers in Hindi a few seconds after you write
+    const k = m[1], th = (DEMO_CHAT[k] ||= demoThread());
+    if (method === "POST") {
+      const text = String(opts.body?.text || "").slice(0, 500), msg = { id: "o" + Date.now(), t: Date.now(), from: "owner", text, lang: "en", shown: text, translated: false, read_driver: false };
+      th.push(msg);
+      setTimeout(() => { msg.read_driver = Date.now(); const r = DEMO_REPLIES[th.length % DEMO_REPLIES.length]; th.push({ id: "d" + Date.now(), t: Date.now(), from: "driver", text: r[0], lang: "hi", shown: r[1], translated: true, read_owner: true }); }, 4000);
+      return { ok: true, message: msg, driver_lang: "hi" };
+    }
+    const since = +new URLSearchParams(path.split("?")[1] || "").get("since") || 0;
+    return { ok: true, messages: th.filter(x => x.t > since), lang: "en", driver: { name: "Sunil (simulated)", phone: "+91 00000 00000", lang: "hi", active: true } };
   }
   if (p === "/alerts") { const a = alerts(); return { ok: true, alerts: a, unread: a.filter(x => !x.read).length }; }
   if (p === "/alerts/read") return { ok: true };

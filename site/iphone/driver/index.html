@@ -22,6 +22,14 @@
 .wrap{max-width:520px;margin:0 auto;padding:18px 16px 40px}
 header{display:flex;align-items:center;gap:10px;margin-bottom:18px}header img{width:28px;height:28px}
 header b{color:var(--ink);font-size:17px;letter-spacing:-.01em}header .sp{flex:1}
+.thread{max-height:52vh;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.bub{max-width:84%;display:flex;flex-direction:column}.bub .bt{padding:10px 13px;border-radius:14px;font-size:16px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word}
+.bub .bm{font-size:12px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.bub.them{align-self:flex-start}.bub.them .bt{background:var(--bg);border:1px solid var(--line);color:var(--ink)}.bub.me{align-self:flex-end;align-items:flex-end}.bub.me .bt{background:var(--acc);color:#fff}
+.spk{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--acc);padding:5px;display:inline-grid;place-items:center}.spk svg{width:16px;height:16px}
+.qr{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.qr button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:10px 14px;font:500 15px inherit;font-family:inherit}.qr button:active{background:var(--acc);color:#fff}
+.hide{display:none!important}.sp{flex:1}.btn.sm{height:40px;font-size:14px;padding:0 14px}select{width:100%;height:48px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font:inherit;color:var(--ink);background:var(--card)}
+.btn svg{width:18px;height:18px;vertical-align:-3px}
 .theme-btn{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0;-webkit-appearance:none}
 h1{font-size:24px;color:var(--ink);letter-spacing:-.02em;margin:6px 0 6px;font-weight:650}
 p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:14px}
@@ -63,8 +71,40 @@ const I = {
   pin: '<path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'
+  share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  back: '<path d="m15 18-6-6 6-6"/>'
 };
+/* ---------- language: messages are translated and read aloud in it ---------- */
+const LANGS = { en: "English", hi: "हिन्दी", gu: "ગુજરાતી", mr: "मराठी" };
+const VOICE = { en: "en-IN", hi: "hi-IN", gu: "gu-IN", mr: "mr-IN" };
+const TX = {
+  en: { messages: "Messages", fromOwner: "Message from the owner", write: "Write a reply…", send: "Send", back: "Back", none: "No messages yet. The owner's messages appear here and are read aloud.", newMsg: "New message from the owner — tap to open", voiceOn: "Read messages aloud", testVoice: "Turn on voice", micHint: "Tip: tap the microphone on the keyboard to speak your reply.", translated: "Translated", original: "Show original", showTr: "Show translation", read: "Read", lang: "Language", noVoice: "This iPhone has no voice for this language, so messages are read in the default voice.",
+        q: { ok: "OK, understood", reached: "Reached", traffic: "Stuck in traffic", delay: "Running late", stopped: "Stopped for a break", problem: "Problem with the truck", call_me: "Please call me" } },
+  hi: { messages: "संदेश", fromOwner: "मालिक का संदेश", write: "जवाब लिखें…", send: "भेजें", back: "वापस", none: "अभी कोई संदेश नहीं। मालिक के संदेश यहाँ आएँगे और पढ़कर सुनाए जाएँगे।", newMsg: "मालिक का नया संदेश — खोलने के लिए दबाएँ", voiceOn: "संदेश पढ़कर सुनाएँ", testVoice: "आवाज़ चालू करें", micHint: "बोलकर जवाब देने के लिए कीबोर्ड का माइक दबाएँ।", translated: "अनुवाद किया गया", original: "मूल देखें", showTr: "अनुवाद देखें", read: "पढ़ा गया", lang: "भाषा", noVoice: "इस iPhone में इस भाषा की आवाज़ नहीं है, इसलिए सामान्य आवाज़ में पढ़ा जाएगा।",
+        q: { ok: "ठीक है, समझ गया", reached: "पहुँच गया", traffic: "ट्रैफिक में फँसा हूँ", delay: "देर हो रही है", stopped: "थोड़ी देर रुका हूँ", problem: "गाड़ी में दिक्कत है", call_me: "कृपया मुझे फ़ोन करें" } },
+  gu: { messages: "સંદેશા", fromOwner: "માલિકનો સંદેશ", write: "જવાબ લખો…", send: "મોકલો", back: "પાછા", none: "હજી કોઈ સંદેશ નથી. માલિકના સંદેશા અહીં આવશે અને વાંચીને સંભળાવાશે.", newMsg: "માલિકનો નવો સંદેશ — ખોલવા દબાવો", voiceOn: "સંદેશા વાંચીને સંભળાવો", testVoice: "અવાજ ચાલુ કરો", micHint: "બોલીને જવાબ આપવા કીબોર્ડનું માઇક દબાવો.", translated: "અનુવાદ થયેલ", original: "મૂળ જુઓ", showTr: "અનુવાદ જુઓ", read: "વાંચ્યું", lang: "ભાષા", noVoice: "આ iPhone માં આ ભાષાનો અવાજ નથી, તેથી સામાન્ય અવાજમાં વાંચાશે.",
+        q: { ok: "બરાબર, સમજાઈ ગયું", reached: "પહોંચી ગયો", traffic: "ટ્રાફિકમાં ફસાયો છું", delay: "મોડું થઈ રહ્યું છે", stopped: "થોડી વાર રોકાયો છું", problem: "ગાડીમાં તકલીફ છે", call_me: "મહેરબાની કરીને ફોન કરો" } },
+  mr: { messages: "संदेश", fromOwner: "मालकाचा संदेश", write: "उत्तर लिहा…", send: "पाठवा", back: "मागे", none: "अजून कोणताही संदेश नाही. मालकाचे संदेश इथे येतील आणि वाचून दाखवले जातील.", newMsg: "मालकाचा नवीन संदेश — उघडण्यासाठी दाबा", voiceOn: "संदेश वाचून दाखवा", testVoice: "आवाज सुरू करा", micHint: "बोलून उत्तर देण्यासाठी कीबोर्डवरील माइक दाबा.", translated: "अनुवादित", original: "मूळ पहा", showTr: "अनुवाद पहा", read: "वाचले", lang: "भाषा", noVoice: "या iPhone मध्ये या भाषेचा आवाज नाही, म्हणून सामान्य आवाजात वाचले जाईल.",
+        q: { ok: "ठीक आहे, समजले", reached: "पोहोचलो", traffic: "ट्रॅफिकमध्ये अडकलो आहे", delay: "उशीर होत आहे", stopped: "थोडा वेळ थांबलो आहे", problem: "गाडीत अडचण आहे", call_me: "कृपया मला फोन करा" } }
+};
+const lang = () => LANGS[ls.get("lang", "")] ? ls.get("lang") : (/^hi/.test(navigator.language) ? "hi" : /^gu/.test(navigator.language) ? "gu" : /^mr/.test(navigator.language) ? "mr" : "en");
+const T = k => (TX[lang()] || TX.en)[k] ?? TX.en[k];
+/* text to speech (iPhone unlocks speech after the first tap, so "Turn on voice" speaks once) */
+let voiceOk = ls.get("voiceOk", false);
+function speak(text) {
+  if (!ls.get("speak", true) || !("speechSynthesis" in window) || !text) return;
+  const u = new SpeechSynthesisUtterance(text), want = VOICE[lang()];
+  const v = speechSynthesis.getVoices().find(x => x.lang.replace("_", "-").toLowerCase().startsWith(want.slice(0, 2)));
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = want;
+  u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  try { navigator.vibrate?.(200); } catch {}
+}
+const hasVoice = () => !("speechSynthesis" in window) || speechSynthesis.getVoices().length === 0 || speechSynthesis.getVoices().some(x => x.lang.toLowerCase().startsWith(lang()));
+let spoken = new Set(ls.get("spoken", []));
+const markSpoken = id => { spoken.add(id); ls.set("spoken", [...spoken].slice(-300)); };
 const svg = (n, c = "currentColor") => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 const head = (extra = "") => `<header><img src="/assets/logo.svg" alt=""><b>BerryTwin Driver</b><span class="sp"></span><button class="theme-btn" data-theme-toggle type="button"></button>${extra}</header>`;
 const ago = t => { if (!t) return "never"; const s = (Date.now() - (t < 1e12 ? t * 1000 : t)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
@@ -94,15 +134,18 @@ function join(msg) {
   root.innerHTML = head() + `<h1>Join your trip</h1><p class="muted">Type the 6-letter code the owner sent you.</p>
     <div class="card"><input id="code" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" value="${esc(code)}">
       <label for="nm">Your name</label><input id="nm" value="${esc(ls.get("name", ""))}" placeholder="Name">
-      <label for="ph">Phone (optional)</label><input id="ph" type="tel" value="${esc(ls.get("phone", ""))}" placeholder="Mobile number">
+      <label for="ph">Mobile number</label><input id="ph" type="tel" inputmode="tel" value="${esc(ls.get("phone", ""))}" placeholder="10-digit mobile number">
+      <label for="lg">Language for messages</label><select id="lg">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang() ? "selected" : ""}>${v}</option>`).join("")}</select>
       <div style="height:14px"></div><button class="btn" id="go">Join trip</button><div class="err" id="err">${esc(msg || "")}</div></div>
     <div class="card small"><div class="row"><span class="ic warn">${svg("wifi")}</span><span>Turn your <b>Personal Hotspot</b> on and switch on <b>Maximise Compatibility</b> so the berries can connect.</span></div></div>`;
   $("#code").oninput = e => e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   $("#go").onclick = async e => {
     e.target.disabled = true; $("#err").textContent = "";
     try {
-      ls.set("name", $("#nm").value.trim()); ls.set("phone", $("#ph").value.trim());
-      const r = await api("/driver/join", { code: $("#code").value, name: $("#nm").value.trim(), phone: $("#ph").value.trim() });
+      const ph = $("#ph").value.trim();
+      if (ph.replace(/\D/g, "").length < 10) throw new Error("Enter your mobile number (10 digits) so the owner can call you.");
+      ls.set("name", $("#nm").value.trim()); ls.set("phone", ph); ls.set("lang", $("#lg").value);
+      const r = await api("/driver/join", { code: $("#code").value, name: $("#nm").value.trim(), phone: ph, lang: lang() });
       ls.set("token", r.driver_token); history.replaceState(null, "", location.pathname); status();
     } catch (x) { $("#err").textContent = x.message; e.target.disabled = false; }
   };
@@ -137,22 +180,83 @@ async function status() {
     <div class="card"><div class="row"><span class="ic vio">${svg("pin")}</span><div class="grow"><b style="color:var(--ink)">Route</b><div id="gps"></div></div></div></div>
     <div class="card"><div class="row"><span class="ic warn">${svg("wifi")}</span><div class="grow small"><b style="color:var(--ink)">Keep your hotspot on</b><div class="muted">Personal Hotspot ON, Maximise Compatibility ON, for the whole trip.</div></div></div></div>
     <div class="card"><div class="row"><span class="ic warn">${svg("sun")}</span><div class="grow small"><b style="color:var(--ink)">Keep this screen open</b><div class="muted">iPhone only records the route while BerryTwin Driver is on screen. Plug the phone in.</div></div></div></div>
+    <div id="banner"></div>
+    <div class="card"><div class="row"><span class="ic vio">${svg("msg")}</span><div class="grow"><b style="color:var(--ink)">${T("messages")}</b> <span class="pill bad hide" id="unread"></span><div class="kv" id="lastMsg"></div></div><button class="btn sm" id="openChat" style="width:auto">${T("messages")}</button></div>
+      <div class="row small" style="margin-top:10px;gap:8px"><label class="row" style="gap:6px;margin:0"><input type="checkbox" id="spk" ${ls.get("speak", true) ? "checked" : ""} style="width:auto;height:auto">${T("voiceOn")}</label><span class="sp"></span>
+      <select id="lgs" style="width:auto;height:36px;font-size:14px">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang() ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      ${voiceOk ? "" : `<button class="btn ghost" id="voice" style="margin-top:10px">${svg("vol")} ${T("testVoice")}</button>`}</div>
     <div class="card" id="berries"></div>
     <button class="btn ghost" id="leave">End my trip</button>`;
+  $("#openChat").onclick = () => chat();
+  $("#spk").onchange = e => ls.set("speak", e.target.checked);
+  $("#lgs").onchange = async e => { ls.set("lang", e.target.value); try { await api("/driver/profile", { lang: lang() }); } catch {} status(); };
+  const vb = $("#voice"); if (vb) vb.onclick = () => { voiceOk = true; ls.set("voiceOk", true); speak(T("voiceOn")); vb.remove(); if (!hasVoice()) alert(T("noVoice")); };
   $("#leave").onclick = async () => { if (!confirm("End your part of this trip? The route stops recording.")) return; await flush(); try { await api("/driver/leave", {}); } catch {} stopGps(); ls.del("token"); join("You left the trip."); };
   $("#help").onclick = e => { e.preventDefault(); alert("1. Keep your Personal Hotspot ON.\n2. Keep this screen open and the phone charging.\n3. That's all — the berries send their readings through your hotspot every 8 minutes."); };
   startGps(); paintGps();
   const load = async () => {
     try {
-      const j = await api("/driver/trip");
+      const j = await api("/driver/trip?lang=" + lang());
       const t = j.trip;
       $("#trip").innerHTML = `<div class="kv">Trip</div><h1 style="font-size:21px;margin:2px 0">${esc(t.name)}</h1><div class="muted small">${esc(t.from || "")} → ${esc(t.to || "")}${t.vehicle ? " · " + esc(t.vehicle) : ""}</div>`;
       $("#berries").innerHTML = `<b style="color:var(--ink)">Berries</b>` + (j.devices.map(d => `<div class="berry"><span class="ic ${d.link === "lost" ? "bad" : "ok"}">${svg("cpu")}</span><div class="grow"><b>${esc(d.name)}</b>${d.label ? ` <span class="kv">· ${esc(d.label)}</span>` : ""}
         <div class="kv">${d.last_upload ? "Synced " + ago(d.last_upload) : "Not synced yet"}${d.battery != null ? " · Battery " + d.battery + "%" : ""}</div></div>
         <span class="pill ${d.link === "ok" ? "ok" : d.link === "lost" ? "bad" : "warn"}">${d.link === "ok" ? "Hotspot OK" : d.link === "lost" ? "Hotspot lost" : "Waiting"}</span></div>`).join("") || `<div class="kv">No berries on this trip.</div>`);
+      const un = $("#unread"); if (un) { un.textContent = j.unread || ""; un.classList.toggle("hide", !j.unread); }
+      if (j.unread) await checkNew(true);
     } catch (x) { if (x.ended) { join(x.message); return; } $("#trip").innerHTML = `<span class="err">${esc(x.message)}</span>`; }
   };
   await load(); clearInterval(window.__poll); window.__poll = setInterval(() => { if (ls.get("token")) load(); }, 60000);
+}
+/* ---------- messages ---------- */
+let thread = [], since = 0, showOrig = new Set();
+async function fetchMsgs(all) {
+  const j = await api(`/driver/messages?lang=${lang()}${!all && since ? "&since=" + since : ""}`);
+  if (all) thread = j.messages; else for (const m of j.messages) { const i = thread.findIndex(x => x.id === m.id); i >= 0 ? thread[i] = m : thread.push(m); }
+  if (thread.length) since = Math.max(...thread.map(m => m.t)) - 1;
+  return j.messages;
+}
+async function checkNew(fromStatus) {
+  const fresh = (await fetchMsgs(!thread.length)).filter(m => m.from === "owner" && !spoken.has(m.id));
+  for (const m of fresh) { speak(T("fromOwner") + ": " + m.shown); markSpoken(m.id); }
+  if (fromStatus && fresh.length) {
+    const b = $("#banner"); if (b) { b.innerHTML = `<div class="card" style="border-color:var(--acc)" id="bnr"><b style="color:var(--acc)">${T("newMsg")}</b><div class="small" style="margin-top:4px">${esc(fresh[fresh.length - 1].shown)}</div></div>`; $("#bnr").onclick = () => chat(); }
+    const lm = $("#lastMsg"); if (lm) lm.textContent = fresh[fresh.length - 1].shown;
+  }
+  return fresh.length;
+}
+async function chat() {
+  clearInterval(window.__poll);
+  root.innerHTML = head() + `<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" id="bk" style="width:auto">${svg("back")} ${T("back")}</button><span class="sp"></span><b style="color:var(--ink)">${T("messages")}</b></div>
+    <div class="thread" id="th"></div>
+    <div class="qr" id="qr">${Object.entries(T("q")).map(([k, v]) => `<button data-q="${k}">${esc(v)}</button>`).join("")}</div>
+    <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="tx" placeholder="${esc(T("write"))}" maxlength="500" autocomplete="off"><button class="btn" id="sd" style="width:auto;padding:0 18px" aria-label="${esc(T("send"))}">${svg("send")}</button></div>
+    <p class="kv" style="margin-top:8px">${T("micHint")}</p>`;
+  $("#bk").onclick = () => status();
+  const paint = () => {
+    const th = $("#th"); if (!th) return;
+    th.innerHTML = thread.length ? thread.map(m => {
+      const mine = m.from === "driver", orig = showOrig.has(m.id), txt = mine || orig || !m.translated ? m.text : m.shown;
+      return `<div class="bub ${mine ? "me" : "them"}"><div class="bt">${esc(txt)}</div><div class="bm">${new Date(m.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        ${!mine && m.translated ? ` · <a href="#" data-o="${m.id}">${orig ? T("showTr") : T("translated") + " · " + T("original")}</a>` : ""}
+        ${!mine ? ` <button class="spk" data-s="${m.id}" aria-label="Read aloud">${svg("vol")}</button>` : m.read_owner ? " · " + T("read") : ""}</div></div>`;
+    }).join("") : `<div class="kv" style="padding:12px">${T("none")}</div>`;
+    th.scrollTop = th.scrollHeight;
+    th.querySelectorAll("[data-o]").forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.o; showOrig.has(k) ? showOrig.delete(k) : showOrig.add(k); paint(); });
+    th.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { voiceOk = true; ls.set("voiceOk", true); const m = thread.find(x => x.id === b.dataset.s); if (m) speak(m.shown); });
+  };
+  const send = async (text, quick) => {
+    text = text.trim(); if (!text) return;
+    $("#sd").disabled = true;
+    try { const r = await api("/driver/messages", { text, lang: lang(), quick }); thread.push(r.message); $("#tx").value = ""; paint(); }
+    catch (x) { if (x.ended) return join(x.message); alert(x.message); } finally { const b = $("#sd"); if (b) b.disabled = false; }
+  };
+  $("#sd").onclick = () => send($("#tx").value);
+  $("#tx").onkeydown = e => { if (e.key === "Enter") send($("#tx").value); };
+  $("#qr").querySelectorAll("[data-q]").forEach(b => b.onclick = () => send(b.textContent, b.dataset.q));
+  try { await fetchMsgs(true); thread.filter(m => m.from === "owner").forEach(m => markSpoken(m.id)); } catch (x) { if (x.ended) return join(x.message); }
+  paint();
+  window.__poll = setInterval(async () => { if (!$("#th")) return; try { if (await checkNew(false) >= 0) paint(); } catch (x) { if (x.ended) join(x.message); } }, 8000);
 }
 function route() {
   if (!IS_IPHONE) return notIphone();
