@@ -1,17 +1,17 @@
 {
   "desktop": {
-    "version": "2.3.0",
+    "version": "2.3.1",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.0/BerryTwin-Setup-2.3.0.exe",
-    "sha256": "11475f58531f1182a86a5150863fc545da17fdccc1a33f625e383f360e2f62d7",
-    "notes": "13 Indian languages, Developer tools walkthrough."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.1/BerryTwin-Setup-2.3.1.exe",
+    "sha256": "146f6d3cd5b76644bbe471c06888d920bb8699e3d02d98bb1c06f12600431189",
+    "notes": "Matches the final 3D design: battery shown only when measured; setup video updated."
   },
   "mac": {
-    "version": "2.3.0",
+    "version": "2.3.1",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.0/BerryTwin-2.3.0-mac.dmg",
-    "sha256": "2da294725395497a496bc266963d83ebd2a8182b27de3e1614ff95fb5ff63d03",
-    "notes": "13 Indian languages, Developer tools walkthrough."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.1/BerryTwin-2.3.1-mac.dmg",
+    "sha256": "b16bf3242c92090e832a2c89726221e3b13907496d2a77d0d284f80829662789",
+    "notes": "Matches the final 3D design: battery shown only when measured; setup video updated."
   },
   "android": {
     "version": "2.3.0",
@@ -21,10 +21,10 @@
     "notes": "13 Indian languages, walkthrough about messaging the driver."
   },
   "driver_android": {
-    "version": "2.3.0",
+    "version": "2.3.1",
     "min": "2.1.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.0/BerryTwin-Driver-2.3.0.apk",
-    "sha256": "6bd3eeaf7cbf4cc957c9fe5b72aeda1c620af8bf8b54d4a1f85fb7bc55e88c3d",
-    "notes": "13 Indian languages, messages read aloud in your language, update banner."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.1/BerryTwin-Driver-2.3.1.apk",
+    "sha256": "b3ce19bca819e4e94bed3f78b9009f0fea49f0ba1b1cc551fea99035e63c4d44",
+    "notes": "Matches the final 3D design: battery shown only when measured; setup video updated."
   }
 }
