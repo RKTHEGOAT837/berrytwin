@@ -1,7 +1,8 @@
 /*  BerryTwin logger firmware — ESP32-C3 SuperMini
     ------------------------------------------------
     What it does
-      * Samples the MPU6050 at 100 Hz and keeps the peak knock (g) of each log interval.
+      * Reads the high-G accelerometer (ADXL375, ±200 g) at 800 Hz in its own task and keeps
+        the peak knock (g) of each log interval. Falls back to an MPU6050 (±16 g) if fitted.
       * Reads the DS18B20 (temperature) and the FSR-402 in the lid (squeeze %).
       * Appends one 16-byte record per interval to LittleFS (/log.bin), plus an extra
         record the moment a knock passes the warning limit.
@@ -13,12 +14,12 @@
         installs new firmware (BLE OTA, SHA-256 checked before the switch).
 
     Pins (SuperMini)
-      MPU6050  SDA GPIO6, SCL GPIO7 (I2C 0x68, ±16 g)
+      Accel    SDA GPIO6, SCL GPIO7 — ADXL375 (I2C 0x53, ±200 g); MPU6050 (0x68) still supported
       DS18B20  data GPIO4 (4.7 kΩ pull-up to 3V3)
       Pressure GPIO3 (ADC1, 11/12 dB) — 10 kΩ to 3V3, 10 kΩ to GND, force sensor + 100 nF
                from GPIO3 to GND (final lid design): a press LOWERS the voltage.
-      Battery  not measured in the final design (no divider). Set BAT_SENSE 1 and add a
-               100 kΩ / 100 kΩ divider from the cell to GPIO1 to report battery %.
+      Battery  GPIO1 (ADC1) — 100 kΩ / 100 kΩ divider from the switched battery (+) with 100 nF
+               to GND. Reported as battery % (final v3 hardware).
       LED      GPIO8 (on-board, active low)
       BOOT     GPIO9 — hold 2 s: pairing mode for 120 s (and Wi-Fi upload now)
 
@@ -45,7 +46,7 @@
 #include "esp_mac.h"
 #include "roots.h"
 
-#define FW_VERSION  "2.2.0"
+#define FW_VERSION  "2.3.0"
 #define HW_MODEL    "bt-c3"
 #define API_HOST    "berrytwin.netlify.app"
 
@@ -54,7 +55,7 @@
 #define PIN_TEMP  4
 #define PIN_FSR   3
 #define PIN_BAT   1
-#define BAT_SENSE 0   // final hardware has no battery divider
+#define BAT_SENSE 1   // v3 hardware: 100k/100k divider on GPIO1
 #define PIN_LED   8
 #define PIN_BOOT  9
 
@@ -148,8 +149,12 @@ uint8_t batteryPct() {
   uint32_t mv = 0; for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(PIN_BAT); mv /= 8;
   float v = mv * 2 / 1000.0f;                      // 1:1 divider
   if (v < 0.5f) return 255;                        // not wired
-  float p = (v - 3.30f) / (4.20f - 3.30f) * 100;   // simple linear LiPo estimate
-  return (uint8_t)constrain((int)p, 0, 100);
+  // Resting LiPo voltage -> charge (typical single-cell curve, light load)
+  static const float V[] = {3.30f, 3.50f, 3.61f, 3.69f, 3.73f, 3.77f, 3.80f, 3.84f, 3.89f, 3.95f, 4.03f, 4.15f};
+  static const float P[] = {0,     5,     10,    20,    30,    40,    50,    60,    70,    80,    90,    100};
+  if (v <= V[0]) return 0;
+  for (int i = 1; i < 12; i++) if (v < V[i]) return (uint8_t)lroundf(P[i-1] + (P[i] - P[i-1]) * (v - V[i-1]) / (V[i] - V[i-1]));
+  return 100;
 }
 uint32_t fsrRaw() { uint32_t raw = 0; for (int i = 0; i < 8; i++) raw += analogRead(PIN_FSR); return raw / 8; }
 uint8_t squeezePct() {
@@ -166,23 +171,69 @@ int16_t tempC100() {
   return (int16_t)lroundf(c * 100);
 }
 
-/* ---------- MPU6050 (raw I2C, no library) ---------- */
-void mpuWrite(uint8_t r, uint8_t v) { Wire.beginTransmission(0x68); Wire.write(r); Wire.write(v); Wire.endTransmission(); }
-bool mpuInit() {
+/* ---------- accelerometer: ADXL375 (±200 g, 800 Hz, FIFO) or MPU6050 fallback ---------- */
+enum { ACC_NONE, ACC_ADXL375, ACC_MPU6050 } accType = ACC_NONE;
+void i2cWrite(uint8_t a, uint8_t r, uint8_t v) { Wire.beginTransmission(a); Wire.write(r); Wire.write(v); Wire.endTransmission(); }
+int i2cRead(uint8_t a, uint8_t r) { Wire.beginTransmission(a); Wire.write(r); if (Wire.endTransmission(false) != 0) return -1; if (Wire.requestFrom(a, (uint8_t)1) != 1) return -1; return Wire.read(); }
+bool mpuInit() {   // name kept: returns true when any supported accelerometer answers
   Wire.begin(PIN_SDA, PIN_SCL, 400000);
+  if (i2cRead(0x53, 0x00) == 0xE5) {            // ADXL375 DEVID
+    i2cWrite(0x53, 0x2D, 0x00);                 // standby while configuring
+    i2cWrite(0x53, 0x31, 0x0B);                 // DATA_FORMAT (required bits for ADXL375)
+    i2cWrite(0x53, 0x2C, 0x0D);                 // BW_RATE 800 Hz output (400 Hz bandwidth)
+    i2cWrite(0x53, 0x38, 0x9F);                 // FIFO stream mode, 31-sample watermark
+    i2cWrite(0x53, 0x2D, 0x08);                 // measure
+    accType = ACC_ADXL375; return true;
+  }
   Wire.beginTransmission(0x68); if (Wire.endTransmission() != 0) return false;
-  mpuWrite(0x6B, 0x00);  // wake
-  mpuWrite(0x1C, 0x18);  // ±16 g
-  mpuWrite(0x1A, 0x03);  // DLPF 44 Hz
-  return true;
+  i2cWrite(0x68, 0x6B, 0x00);  // wake
+  i2cWrite(0x68, 0x1C, 0x18);  // ±16 g
+  i2cWrite(0x68, 0x1A, 0x00);  // DLPF off (260 Hz) so short knocks are not smoothed away
+  i2cWrite(0x68, 0x19, 0x00);  // 1 kHz sample rate
+  accType = ACC_MPU6050; return true;
 }
-float mpuKnockG() {
-  Wire.beginTransmission(0x68); Wire.write(0x3B); if (Wire.endTransmission(false) != 0) return 0;
-  if (Wire.requestFrom(0x68, 6) != 6) return 0;
-  int16_t ax = (Wire.read() << 8) | Wire.read(), ay = (Wire.read() << 8) | Wire.read(), az = (Wire.read() << 8) | Wire.read();
-  float x = ax / 2048.0f, y = ay / 2048.0f, z = az / 2048.0f;
-  return fabsf(sqrtf(x * x + y * y + z * z) - 1.0f);   // knock = how far from resting 1 g
+const char* accName() { return accType == ACC_ADXL375 ? "ADXL375" : accType == ACC_MPU6050 ? "MPU6050" : "none"; }
+/* Peak knock since the last take, filled by the sampling task. */
+portMUX_TYPE accMux = portMUX_INITIALIZER_UNLOCKED;
+volatile float accPeak = 0, accEventG = 0; volatile bool accEvent = false;
+static inline float knockOf(float x, float y, float z) { return fabsf(sqrtf(x * x + y * y + z * z) - 1.0f); }
+void accNote(float g) {
+  portENTER_CRITICAL(&accMux);
+  if (g > accPeak) accPeak = g;
+  if (g >= cfg.shock_warn_g && g > accEventG) { accEventG = g; accEvent = true; }
+  portEXIT_CRITICAL(&accMux);
 }
+void accTask(void*) {
+  for (;;) {
+    if (!otaActive) {
+      if (accType == ACC_ADXL375) {
+        int n = i2cRead(0x53, 0x39); if (n > 0) n &= 0x3F; else n = 0;
+        float best = 0;
+        for (int i = 0; i < n; i++) {
+          Wire.beginTransmission(0x53); Wire.write(0x32); if (Wire.endTransmission(false) != 0) break;
+          if (Wire.requestFrom((uint8_t)0x53, (uint8_t)6) != 6) break;
+          int16_t x = Wire.read() | (Wire.read() << 8), y = Wire.read() | (Wire.read() << 8), z = Wire.read() | (Wire.read() << 8);
+          float g = knockOf(x * 0.049f, y * 0.049f, z * 0.049f);
+          if (g > best) best = g;
+        }
+        accNote(best);
+      } else if (accType == ACC_MPU6050) {
+        float best = 0;
+        for (int i = 0; i < 20; i++) {   // ~1 kHz polling for 20 ms
+          Wire.beginTransmission(0x68); Wire.write(0x3B); if (Wire.endTransmission(false) != 0) break;
+          if (Wire.requestFrom((uint8_t)0x68, (uint8_t)6) != 6) break;
+          int16_t ax = (Wire.read() << 8) | Wire.read(), ay = (Wire.read() << 8) | Wire.read(), az = (Wire.read() << 8) | Wire.read();
+          float g = knockOf(ax / 2048.0f, ay / 2048.0f, az / 2048.0f); if (g > best) best = g;
+          delayMicroseconds(800);
+        }
+        accNote(best);
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(accType == ACC_ADXL375 ? 20 : 2));   // FIFO holds 32 samples = 40 ms
+  }
+}
+float takePeak() { portENTER_CRITICAL(&accMux); float p = accPeak; accPeak = 0; portEXIT_CRITICAL(&accMux); return p; }
+bool takeEvent(float& g) { portENTER_CRITICAL(&accMux); bool e = accEvent; g = accEventG; accEvent = false; accEventG = 0; portEXIT_CRITICAL(&accMux); return e; }
 
 /* ---------- settings ---------- */
 void loadConfig() {
@@ -445,7 +496,7 @@ String infoJson() {
   d["id"] = devId; d["fw"] = FW_VERSION; d["hw"] = HW_MODEL; { uint8_t b = batteryPct(); if (b == 255) d["bat"] = nullptr; else d["bat"] = b; }
   d["rows"] = logRecords(); d["unsent"] = seqNext > sentSeq ? seqNext - sentSeq : 0; d["seq"] = seqNext;
   d["time_ok"] = timeOk; d["t"] = nowEpoch(); d["wifi"] = wifiCount(); d["paired"] = devToken.length() > 0;
-  d["pair_mode"] = millis() < pairUntil; d["cfg_ver"] = cfg.cfg_ver; d["mpu"] = mpuOk;
+  d["pair_mode"] = millis() < pairUntil; d["cfg_ver"] = cfg.cfg_ver; d["mpu"] = mpuOk; d["accel"] = accName(); d["accel_range_g"] = accType == ACC_ADXL375 ? 200 : 16;
   d["temp"] = tempC100() / 100.0; d["sq"] = squeezePct(); d["fw_latest"] = fwLatest;
   d["fsr_mv"] = analogReadMilliVolts(PIN_FSR); d["sq_zero"] = cfg.sq_zero; d["sq_full"] = cfg.sq_full; d["bat_sense"] = (bool)BAT_SENSE;
   d["link"] = linkLost ? "lost" : (everSynced ? "ok" : "never"); d["last_sync"] = lastSyncEpoch;
@@ -623,6 +674,7 @@ void handleCmd(const String& s) {
 
 /* ================= setup / loop ================= */
 void setup() {
+  setCpuFrequencyMhz(80);      // plenty for logging; saves power (Wi-Fi and BLE still work)
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT); digitalWrite(PIN_LED, HIGH);
   pinMode(PIN_BOOT, INPUT_PULLUP);
@@ -636,10 +688,11 @@ void setup() {
   loadConfig();
   if (!LittleFS.begin(true)) Serial.println("LittleFS failed");
   mpuOk = mpuInit();
+  if (mpuOk) xTaskCreate(accTask, "acc", 3072, nullptr, 3, nullptr);
   ds.begin(); ds.setResolution(11); ds.setWaitForConversion(true);
   WiFi.mode(WIFI_OFF);
   bleStart();
-  Serial.printf("BerryTwin %s id %s boot %u mpu %d paired %d\n", FW_VERSION, devId, bootCount, mpuOk, devToken.length() > 0);
+  Serial.printf("BerryTwin %s id %s boot %u accel %s paired %d\n", FW_VERSION, devId, bootCount, accName(), devToken.length() > 0);
   blink(mpuOk ? 2 : 5);
   lastLog = millis(); lastUpload = millis() - (cfg.upload_interval_s * 1000UL) + 30000; // first try after 30 s
 }
@@ -658,17 +711,12 @@ void loop() {
   if (setupOn) { dns.processNextRequest(); web.handleClient(); if (millis() > setupUntil) stopSetup(); }
   if (otaActive) { delay(2); return; }    // nothing else while new firmware is arriving
 
-  if (mpuOk && ms - lastSample >= 10) {   // 100 Hz
-    lastSample = ms;
-    float g = mpuKnockG();
-    if (g > peakG) peakG = g;
-    static uint32_t lastEvent = 0;
-    if (g >= cfg.shock_warn_g && ms - lastEvent > 2000) { lastEvent = ms; writeRec(F_EVENT, g); if (g >= cfg.shock_bad_g) blink(1, 40); }
-  }
+  { static uint32_t lastEvent = 0; float g;      // knocks are measured in accTask
+    if (takeEvent(g) && ms - lastEvent > 2000) { lastEvent = ms; if (g > peakG) peakG = g; writeRec(F_EVENT, g); if (g >= cfg.shock_bad_g) blink(1, 40); } }
 
   if (ms - lastLog >= cfg.log_interval_s * 1000UL) {
     lastLog = ms;
-    writeRec(0, peakG); peakG = 0;
+    { float p = takePeak(); if (peakG > p) p = peakG; writeRec(0, p); peakG = 0; }
     led(true); delay(5); led(false);
     if (bleConnected) { String sh = infoShort(); chInfo->notify(std::string(sh.c_str())); chInfo->setValue(infoJson()); }
   }

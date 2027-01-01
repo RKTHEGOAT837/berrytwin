@@ -84,9 +84,9 @@ async function users() {
 async function berries() {
   shell("Berries", spin);
   const j = await api("/admin/devices");
-  $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Berry</th><th>Owner</th><th>Firmware</th><th>Last seen</th><th>Readings</th><th></th></tr>
+  $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Berry</th><th>Owner</th><th>Firmware</th><th>Battery</th><th>Last seen</th><th>Readings</th><th></th></tr>
     ${j.devices.map(d => `<tr><td><span class="dot ${d.online ? "on" : ""}" style="margin-right:6px"></span><b>${U(d.name)}</b><div class="tiny muted mono">${d.id.toUpperCase()}</div></td><td class="small">${U(d.owner || "— free —")}</td>
-      <td class="small">${U(d.fw)} <span class="tiny muted">${d.channel}</span></td><td class="small">${ago(d.last_seen)}</td><td>${d.rows}</td>
+      <td class="small">${U(d.fw)} <span class="tiny muted">${d.channel}</span></td><td>${d.battery ?? "–"}${d.battery != null ? "%" : ""}</td><td class="small">${ago(d.last_seen)}</td><td>${d.rows}</td>
       <td>${d.owner ? `<button class="btn danger sm" data-id="${d.id}">Release</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">No berries have been paired yet.</td></tr>`}</table></div>`;
   $("#view").onclick = async e => { const b = e.target.closest("button[data-id]"); if (!b) return; if (!confirm(T("Remove this berry from its owner so it can be paired again?"))) return; await api("/admin/devices/release", { id: b.dataset.id }); berries(); };
 }
