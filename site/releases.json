@@ -1,30 +1,30 @@
 {
   "desktop": {
-    "version": "2.3.1",
+    "version": "2.3.2",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.1/BerryTwin-Setup-2.3.1.exe",
-    "sha256": "146f6d3cd5b76644bbe471c06888d920bb8699e3d02d98bb1c06f12600431189",
-    "notes": "Matches the final 3D design: battery shown only when measured; setup video updated."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.2/BerryTwin-Setup-2.3.2.exe",
+    "sha256": "610dd0d39aad16c56d6c4733ea56a34c937cb07c33aca2a14d101b86376574d7",
+    "notes": "New BerryTwin logo and app icons."
   },
   "mac": {
-    "version": "2.3.1",
+    "version": "2.3.2",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.1/BerryTwin-2.3.1-mac.dmg",
-    "sha256": "b16bf3242c92090e832a2c89726221e3b13907496d2a77d0d284f80829662789",
-    "notes": "Matches the final 3D design: battery shown only when measured; setup video updated."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.2/BerryTwin-2.3.2-mac.dmg",
+    "sha256": "32be257c80e1be0f3048642f96c7273eed84bec255a0fe821b9402db610fc3f7",
+    "notes": "New BerryTwin logo and app icons."
   },
   "android": {
-    "version": "2.3.0",
+    "version": "2.3.2",
     "min": "2.0.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.0/BerryTwin-2.3.0.apk",
-    "sha256": "4ee9104fbd4e82d6e96d0e2837bb3649243371300dac6b39ca71b518f9496235",
-    "notes": "13 Indian languages, walkthrough about messaging the driver."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.2/BerryTwin-2.3.2.apk",
+    "sha256": "6cff47aa3832df06992c68bef91d4e1278fe0996edfe9367acc3b2640d77ad76",
+    "notes": "New BerryTwin logo and app icons."
   },
   "driver_android": {
-    "version": "2.3.1",
+    "version": "2.3.2",
     "min": "2.1.0",
-    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.1/BerryTwin-Driver-2.3.1.apk",
-    "sha256": "b3ce19bca819e4e94bed3f78b9009f0fea49f0ba1b1cc551fea99035e63c4d44",
-    "notes": "Matches the final 3D design: battery shown only when measured; setup video updated."
+    "url": "https://github.com/RKTHEGOAT837/berrytwin/releases/download/v2.3.2/BerryTwin-Driver-2.3.2.apk",
+    "sha256": "95c5600a354b4fb3fe14b571b805155fc19de34039588b2ec151b853c4fefff2",
+    "notes": "New BerryTwin logo and app icons."
   }
 }
