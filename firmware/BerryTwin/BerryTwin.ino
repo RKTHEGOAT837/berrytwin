@@ -19,7 +19,10 @@
       Pressure GPIO3 (ADC1, 11/12 dB) — 10 kΩ to 3V3, 10 kΩ to GND, force sensor + 100 nF
                from GPIO3 to GND (final lid design): a press LOWERS the voltage.
       Battery  GPIO1 (ADC1) — 100 kΩ / 100 kΩ divider from the switched battery (+) with 100 nF
-               to GND. Reported as battery % (final v3 hardware).
+               to GND. Reported as battery %.
+      Power    v3: TP4056 USB-C charger (with protection) -> slide switch -> SuperMini 5V pin
+               (its on-board 3.3 V regulator feeds everything). Below ~3.35 V the berry saves
+               its log and sleeps until it is switched off and on again.
       LED      GPIO8 (on-board, active low)
       BOOT     GPIO9 — hold 2 s: pairing mode for 120 s (and Wi-Fi upload now)
 
@@ -44,6 +47,7 @@
 #include <ArduinoJson.h>
 #include "mbedtls/sha256.h"
 #include "esp_mac.h"
+#include "esp_sleep.h"
 #include "roots.h"
 
 #define FW_VERSION  "2.3.0"
@@ -716,6 +720,12 @@ void loop() {
 
   if (ms - lastLog >= cfg.log_interval_s * 1000UL) {
     lastLog = ms;
+    if (BAT_SENSE) {            // protect the cell and avoid brown-out resets on a flat battery
+      static uint8_t lowCount = 0;
+      uint32_t mv = 0; for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(PIN_BAT); mv = mv / 8 * 2;
+      if (mv > 2500 && mv < 3350) { if (++lowCount >= 3) { writeRec(0, takePeak()); Serial.println("battery low: sleeping"); delay(50); esp_deep_sleep_start(); } }
+      else lowCount = 0;
+    }
     { float p = takePeak(); if (peakG > p) p = peakG; writeRec(0, p); peakG = 0; }
     led(true); delay(5); led(false);
     if (bleConnected) { String sh = infoShort(); chInfo->notify(std::string(sh.c_str())); chInfo->setValue(infoJson()); }
