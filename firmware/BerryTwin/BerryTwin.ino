@@ -14,7 +14,7 @@
         installs new firmware (BLE OTA, SHA-256 checked before the switch).
 
     Pins (SuperMini)
-      Accel    SDA GPIO6, SCL GPIO7 — ADXL375 (I2C 0x53, ±200 g); MPU6050 (0x68) still supported
+      Accel    SDA GPIO6, SCL GPIO7 — ADXL375 (I2C 0x53, ±200 g) or GY-291 ADXL345 (0x53, ±16 g, auto-detected); MPU6050 (0x68) still supported
       DS18B20  data GPIO4 (4.7 kΩ pull-up to 3V3)
       Pressure GPIO3 (ADC1, 11/12 dB) — 10 kΩ to 3V3, 10 kΩ to GND, force sensor + 100 nF
                from GPIO3 to GND (final lid design): a press LOWERS the voltage.
@@ -50,7 +50,7 @@
 #include "esp_sleep.h"
 #include "roots.h"
 
-#define FW_VERSION  "2.3.0"
+#define FW_VERSION  "2.3.1"
 #define HW_MODEL    "bt-c3"
 #define API_HOST    "berrytwin.netlify.app"
 
@@ -176,7 +176,8 @@ int16_t tempC100() {
 }
 
 /* ---------- accelerometer: ADXL375 (±200 g, 800 Hz, FIFO) or MPU6050 fallback ---------- */
-enum { ACC_NONE, ACC_ADXL375, ACC_MPU6050 } accType = ACC_NONE;
+enum { ACC_NONE, ACC_ADXL375, ACC_ADXL345, ACC_MPU6050 } accType = ACC_NONE;
+float accScale = 0.049f;   // g per LSB: ADXL375 49 mg, ADXL345 full-resolution 3.9 mg
 void i2cWrite(uint8_t a, uint8_t r, uint8_t v) { Wire.beginTransmission(a); Wire.write(r); Wire.write(v); Wire.endTransmission(); }
 int i2cRead(uint8_t a, uint8_t r) { Wire.beginTransmission(a); Wire.write(r); if (Wire.endTransmission(false) != 0) return -1; if (Wire.requestFrom(a, (uint8_t)1) != 1) return -1; return Wire.read(); }
 bool mpuInit() {   // name kept: returns true when any supported accelerometer answers
@@ -187,7 +188,18 @@ bool mpuInit() {   // name kept: returns true when any supported accelerometer a
     i2cWrite(0x53, 0x2C, 0x0D);                 // BW_RATE 800 Hz output (400 Hz bandwidth)
     i2cWrite(0x53, 0x38, 0x9F);                 // FIFO stream mode, 31-sample watermark
     i2cWrite(0x53, 0x2D, 0x08);                 // measure
-    accType = ACC_ADXL375; return true;
+    // ADXL375 and ADXL345 (GY-291) share the ID 0xE5. Tell them apart by gravity at rest:
+    // about 20 counts per g on the ADXL375, about 256 on the ADXL345 in full-resolution mode.
+    delay(60); long sum = 0; int got = 0;
+    for (int i = 0; i < 8; i++) {
+      Wire.beginTransmission(0x53); Wire.write(0x32); if (Wire.endTransmission(false) != 0) break;
+      if (Wire.requestFrom((uint8_t)0x53, (uint8_t)6) != 6) break;
+      int16_t x = Wire.read() | (Wire.read() << 8), y = Wire.read() | (Wire.read() << 8), z = Wire.read() | (Wire.read() << 8);
+      sum += (long)sqrtf((float)x * x + (float)y * y + (float)z * z); got++; delay(3);
+    }
+    if (got && sum / got > 100) { accType = ACC_ADXL345; accScale = 0.0039f; }
+    else { accType = ACC_ADXL375; accScale = 0.049f; }
+    return true;
   }
   Wire.beginTransmission(0x68); if (Wire.endTransmission() != 0) return false;
   i2cWrite(0x68, 0x6B, 0x00);  // wake
@@ -196,7 +208,8 @@ bool mpuInit() {   // name kept: returns true when any supported accelerometer a
   i2cWrite(0x68, 0x19, 0x00);  // 1 kHz sample rate
   accType = ACC_MPU6050; return true;
 }
-const char* accName() { return accType == ACC_ADXL375 ? "ADXL375" : accType == ACC_MPU6050 ? "MPU6050" : "none"; }
+const char* accName() { return accType == ACC_ADXL375 ? "ADXL375" : accType == ACC_ADXL345 ? "ADXL345" : accType == ACC_MPU6050 ? "MPU6050" : "none"; }
+bool accIsAdxl() { return accType == ACC_ADXL375 || accType == ACC_ADXL345; }
 /* Peak knock since the last take, filled by the sampling task. */
 portMUX_TYPE accMux = portMUX_INITIALIZER_UNLOCKED;
 volatile float accPeak = 0, accEventG = 0; volatile bool accEvent = false;
@@ -210,14 +223,14 @@ void accNote(float g) {
 void accTask(void*) {
   for (;;) {
     if (!otaActive) {
-      if (accType == ACC_ADXL375) {
+      if (accIsAdxl()) {
         int n = i2cRead(0x53, 0x39); if (n > 0) n &= 0x3F; else n = 0;
         float best = 0;
         for (int i = 0; i < n; i++) {
           Wire.beginTransmission(0x53); Wire.write(0x32); if (Wire.endTransmission(false) != 0) break;
           if (Wire.requestFrom((uint8_t)0x53, (uint8_t)6) != 6) break;
           int16_t x = Wire.read() | (Wire.read() << 8), y = Wire.read() | (Wire.read() << 8), z = Wire.read() | (Wire.read() << 8);
-          float g = knockOf(x * 0.049f, y * 0.049f, z * 0.049f);
+          float g = knockOf(x * accScale, y * accScale, z * accScale);
           if (g > best) best = g;
         }
         accNote(best);
@@ -233,7 +246,7 @@ void accTask(void*) {
         accNote(best);
       }
     }
-    vTaskDelay(pdMS_TO_TICKS(accType == ACC_ADXL375 ? 20 : 2));   // FIFO holds 32 samples = 40 ms
+    vTaskDelay(pdMS_TO_TICKS(accIsAdxl() ? 20 : 2));   // FIFO holds 32 samples = 40 ms
   }
 }
 float takePeak() { portENTER_CRITICAL(&accMux); float p = accPeak; accPeak = 0; portEXIT_CRITICAL(&accMux); return p; }
@@ -500,7 +513,7 @@ String infoJson() {
   d["id"] = devId; d["fw"] = FW_VERSION; d["hw"] = HW_MODEL; { uint8_t b = batteryPct(); if (b == 255) d["bat"] = nullptr; else d["bat"] = b; }
   d["rows"] = logRecords(); d["unsent"] = seqNext > sentSeq ? seqNext - sentSeq : 0; d["seq"] = seqNext;
   d["time_ok"] = timeOk; d["t"] = nowEpoch(); d["wifi"] = wifiCount(); d["paired"] = devToken.length() > 0;
-  d["pair_mode"] = millis() < pairUntil; d["cfg_ver"] = cfg.cfg_ver; d["mpu"] = mpuOk; d["accel"] = accName(); d["accel_range_g"] = accType == ACC_ADXL375 ? 200 : 16;
+  d["pair_mode"] = millis() < pairUntil; d["cfg_ver"] = cfg.cfg_ver; d["mpu"] = mpuOk; d["accel"] = accName(); d["accel_range_g"] = accType == ACC_ADXL375 ? 200 : 16;   // ADXL345 / MPU6050: knocks above 16 g read as about 16 g
   d["temp"] = tempC100() / 100.0; d["sq"] = squeezePct(); d["fw_latest"] = fwLatest;
   d["fsr_mv"] = analogReadMilliVolts(PIN_FSR); d["sq_zero"] = cfg.sq_zero; d["sq_full"] = cfg.sq_full; d["bat_sense"] = (bool)BAT_SENSE;
   d["link"] = linkLost ? "lost" : (everSynced ? "ok" : "never"); d["last_sync"] = lastSyncEpoch;
