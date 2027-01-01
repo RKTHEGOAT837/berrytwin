@@ -135,6 +135,38 @@ async function sendMail({ to, subject, html, text, replyTo }) {
   return out.messageId || true;
 }
 
+/* ---------------- shop ----------------
+   Berry kits sold as order requests: the customer orders, the owner confirms by email and sends
+   payment details, and on "Paid" or "Shipped" a kit code (berries × quantity slots) is emailed to
+   the customer — a kit includes access to all the BerryTwin apps. Products and prices are edited
+   in the admin portal (sys/products); these are the starting placeholders. */
+const SHOP_DEFAULT = [
+  { id: "starter", name: "Starter kit", berries: 2, price: 7999, mrp: 8999, active: true, badge: "",
+    blurb: "Two berries to try on your own route: one in a normal punnet and one in your new packing.",
+    features: ["2 BerryTwin berry loggers", "USB-C charging cable", "Owner app on Android, iPhone, Windows and Mac", "Driver app for your drivers", "Live trip map, bruise reports and alerts"] },
+  { id: "farm", name: "Farm kit", berries: 5, price: 17999, mrp: 21999, active: true, badge: "Most popular",
+    blurb: "Enough berries to cover a whole truck: top, middle, bottom and door side.",
+    features: ["5 BerryTwin berry loggers", "USB-C charging cables", "All BerryTwin apps included", "Owner–driver messages in 13 languages", "Email reports and shareable trip links"] },
+  { id: "fleet", name: "Fleet kit", berries: 10, price: 32999, mrp: 43999, active: true, badge: "Best value",
+    blurb: "For packhouses and companies running several trucks every day.",
+    features: ["10 BerryTwin berry loggers", "USB-C charging cables", "All BerryTwin apps included", "Priority support", "Help setting up your first trips"] }
+];
+const ORDER_STATUS = ["new", "confirmed", "paid", "shipped", "delivered", "cancelled"];
+async function products() { return (await get("sys/products")) || SHOP_DEFAULT; }
+const inr = n => "₹" + Math.round(+n || 0).toLocaleString("en-IN");
+function publicOrder(o) { return { id: o.id, t: o.t, status: o.status, items: o.items, total: o.total, name: o.name, city: o.city, history: (o.history || []).map(h => ({ t: h.t, status: h.status, note: h.public_note || "" })) }; }
+function orderTable(o) {
+  return `<table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px">${o.items.map(i =>
+    `<tr><td style="border-bottom:1px solid #f3d3d8">${esc(i.name)} × ${i.qty}<br><span style="color:#8a6b70;font-size:12px">${i.berries * i.qty} berries</span></td><td align="right" style="border-bottom:1px solid #f3d3d8">${inr(i.price * i.qty)}</td></tr>`).join("")}
+<tr><td><b>Total</b> <span style="color:#8a6b70;font-size:12px">(incl. GST, delivery extra if any)</span></td><td align="right"><b>${inr(o.total)}</b></td></tr></table>`;
+}
+async function newKit(label, slots, who) {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const c = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => A[b % A.length]).join("");
+  await set("kit/" + await sha256("btkit:BT" + c), { label, slots: Math.min(200, Math.max(1, slots)), created: now(), by: who });
+  return "BT-" + c.slice(0, 4) + "-" + c.slice(4, 8) + "-" + c.slice(8, 12);
+}
+
 /* ---------------- sessions ---------------- */
 
 function bearer(req) {
@@ -680,6 +712,46 @@ async function route(req, url, path, method, body, context) {
       html: mailShell("Thanks — we've got your message", `<p>Hi ${esc(name || "there")},</p><p>Your ticket number is <b>${id}</b>. We usually reply within one working day.</p>
 <div style="white-space:pre-wrap;background:#fbf0f2;padding:12px;border-radius:8px">${esc(message)}</div>`) }); acked = true; } catch {}
     return json(200, { ok: true, ticket: id, forwarded, acked });
+  }
+
+  if (method === "GET" && path === "/shop/products") {
+    return json(200, { ok: true, products: (await products()).filter(p => p.active !== false), currency: "INR" });
+  }
+  if (method === "POST" && path === "/shop/orders") {
+    const name = clean(body.name, 100), email = clean(body.email, 254).toLowerCase(), phone = clean(body.phone, 20).replace(/[^0-9+ ]/g, "");
+    const org = clean(body.org, 120), address = clean(body.address, 400), city = clean(body.city, 80), state = clean(body.state, 60);
+    const pincode = clean(body.pincode, 6).replace(/\D/g, ""), gst = clean(body.gst, 15).toUpperCase(), notes = clean(body.notes, 1000);
+    if (!name || !isEmail(email)) return json(400, { error: "Add your name and email." });
+    if (phone.replace(/\D/g, "").length < 10) return json(400, { error: "Add a 10-digit mobile number." });
+    if (!address || !city || pincode.length !== 6) return json(400, { error: "Add the delivery address, city and 6-digit PIN code." });
+    const cat = await products();
+    const items = [];
+    for (const it of Array.isArray(body.items) ? body.items.slice(0, 10) : []) {
+      const p = cat.find(x => x.id === it.id && x.active !== false), qty = Math.min(50, Math.max(0, parseInt(it.qty) || 0));
+      if (p && qty) items.push({ id: p.id, name: p.name, berries: p.berries, price: p.price, qty });
+    }
+    if (!items.length) return json(400, { error: "Choose at least one kit." });
+    const ip = context?.ip || "x", rk = "rl/order/" + await sha256(ip);
+    const hits = ((await get(rk)) || []).filter(x => now() - x < 3600 * 1000);
+    if (hits.length >= 5) return json(429, { error: "Too many orders from here. Try again in an hour, or write to support." });
+    await set(rk, [...hits, now()]);
+    const id = "BT" + Date.now().toString(36).toUpperCase().slice(-6) + rand(1).toUpperCase().slice(0, 2);
+    const total = items.reduce((t, i) => t + i.price * i.qty, 0);
+    const o = { id, t: now(), status: "new", items, total, name, email, phone, org, address, city, state, pincode, gst, notes, history: [{ t: now(), status: "new", by: "customer" }] };
+    await set("order/" + id, o);
+    await audit(email, "shop.order", `${id} ${items.map(i => i.qty + "×" + i.id).join(", ")} ${inr(total)}`);
+    let mailed = false;
+    const owner = env("BERRYTWIN_SUPPORT_EMAIL");
+    if (owner) { try { await sendMail({ to: owner, replyTo: email, subject: `[BerryTwin order ${id}] ${inr(total)} — ${name}${org ? " (" + org + ")" : ""}`,
+      html: mailShell("New order request", `<p><b>${esc(name)}</b>${org ? " · " + esc(org) : ""}<br>${esc(email)} · ${esc(phone)}<br>${esc(address)}, ${esc(city)}${state ? ", " + esc(state) : ""} ${esc(pincode)}${gst ? "<br>GSTIN " + esc(gst) : ""}</p>${orderTable(o)}${notes ? `<p style="white-space:pre-wrap;background:#fbf0f2;padding:10px;border-radius:8px">${esc(notes)}</p>` : ""}<p>Confirm it in the admin portal → Orders. When you mark it Paid or Shipped, the customer gets their kit code automatically.</p>`) }); } catch {} }
+    try { await sendMail({ to: email, subject: `Your BerryTwin order ${id}`,
+      html: mailShell("Thanks — we've got your order", `<p>Hi ${esc(name.split(" ")[0])},</p><p>Your order number is <b>${id}</b>. We'll confirm it within one working day and send you the payment details (UPI or bank transfer).</p>${orderTable(o)}<p>Each kit comes with access to all the BerryTwin apps. Once it is on its way, you'll get your <b>kit code</b> by email — enter it in the app under Account → Kit.</p><p>You can check your order at <a href="https://berrytwin.netlify.app/pages/shop/?order=${id}">berrytwin.netlify.app/pages/shop</a>.</p>`) }); mailed = true; } catch {}
+    return json(200, { ok: true, order: publicOrder(o), mailed });
+  }
+  if (method === "POST" && path === "/shop/orders/status") {
+    const o = await get("order/" + clean(body.id, 16).toUpperCase());
+    if (!o || o.email !== clean(body.email, 254).toLowerCase()) return json(404, { error: "No order with that number and email." });
+    return json(200, { ok: true, order: publicOrder(o) });
   }
 
   if (method === "GET" && (m = path.match(/^\/share\/([0-9a-f]{20})$/))) {
@@ -1242,6 +1314,45 @@ async function adminRoute(req, url, path, method, body) {
       catch (err) { failed.push(e + ": " + err.message); if (failed.length > 3) break; }
     }
     return json(200, { ok: true, sent, failed, total: to.length });
+  }
+  if (path === "/admin/products" && method === "GET") return json(200, { ok: true, products: await products() });
+  if (path === "/admin/products" && method === "POST") {
+    const list = (Array.isArray(body.products) ? body.products : []).slice(0, 30).map((p, i) => ({
+      id: clean(p.id, 24).toLowerCase().replace(/[^a-z0-9-]/g, "") || "kit" + (i + 1), name: clean(p.name, 60) || "Kit",
+      berries: Math.min(100, Math.max(1, parseInt(p.berries) || 1)), price: Math.max(0, Math.round(+p.price || 0)), mrp: Math.max(0, Math.round(+p.mrp || 0)),
+      active: p.active !== false, badge: clean(p.badge, 24), blurb: clean(p.blurb, 240),
+      features: (Array.isArray(p.features) ? p.features : String(p.features || "").split("\n")).map(f => clean(f, 100)).filter(Boolean).slice(0, 8) }));
+    if (!list.length) return json(400, { error: "Keep at least one product." });
+    if (new Set(list.map(p => p.id)).size !== list.length) return json(400, { error: "Two products have the same ID." });
+    await set("sys/products", list); await audit(who, "shop.products", list.map(p => `${p.id} ${inr(p.price)}`).join(", "));
+    return json(200, { ok: true, products: list });
+  }
+  if (path === "/admin/orders" && method === "GET") {
+    const out = []; for (const k of await list("order/")) { const x = await get(k); if (x) out.push(x); }
+    out.sort((a, b) => b.t - a.t); return json(200, { ok: true, orders: out });
+  }
+  if (path === "/admin/orders/update" && method === "POST") {
+    const o = await get("order/" + clean(body.id, 16)); if (!o) return json(404, { error: "No such order." });
+    const status = ORDER_STATUS.includes(body.status) ? body.status : o.status;
+    const note = clean(body.note, 1000), publicNote = clean(body.public_note, 600);
+    o.status = status; o.history = [...(o.history || []), { t: now(), status, by: who, note, public_note: publicNote }];
+    if (body.admin_note != null) o.admin_note = clean(body.admin_note, 2000);
+    let kit = null;
+    if ((status === "paid" || status === "shipped") && !o.kit_sent) {
+      const slots = o.items.reduce((t, i) => t + i.berries * i.qty, 0);
+      kit = await newKit(`Order ${o.id}: ${o.name}`, slots, who);
+      o.kit_sent = now(); o.kit_hint = kit.slice(0, 7) + "-…";
+    }
+    await set("order/" + o.id, o); await audit(who, "shop.order." + status, o.id);
+    let mailed = false;
+    const steps = { confirmed: "Your order is confirmed", paid: "Payment received — here is your kit code", shipped: "Your kit is on its way", delivered: "Delivered — happy tracking!", cancelled: "Your order was cancelled" };
+    if (body.notify !== false && steps[status]) {
+      try { await sendMail({ to: o.email, subject: `BerryTwin order ${o.id}: ${steps[status]}`,
+        html: mailShell(steps[status], `<p>Hi ${esc(o.name.split(" ")[0])},</p>${publicNote ? `<p style="white-space:pre-wrap">${esc(publicNote)}</p>` : ""}${orderTable(o)}
+${kit ? `<p>Your kit code gives you <b>${o.items.reduce((t, i) => t + i.berries * i.qty, 0)} berry slots</b> and access to all the BerryTwin apps:</p><p style="font-size:22px;font-weight:800;letter-spacing:3px;color:#c8102e">${kit}</p><ol><li>Download the app: <a href="https://berrytwin.netlify.app/download/">berrytwin.netlify.app/download</a></li><li>Sign in with this email.</li><li>Account → Kit → enter the code → Activate.</li><li>Pair each berry and start your first trip.</li></ol>` : ""}
+<p>Order status: <a href="https://berrytwin.netlify.app/pages/shop/?order=${o.id}">berrytwin.netlify.app/pages/shop</a></p>`) }); mailed = true; } catch {}
+    }
+    return json(200, { ok: true, order: o, kit_code: kit, mailed });
   }
   if (path === "/admin/tickets" && method === "GET") {
     const out = []; for (const k of await list("ticket/")) { const x = await get(k); if (x) out.push(x); }

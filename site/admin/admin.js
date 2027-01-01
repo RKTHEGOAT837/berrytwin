@@ -36,7 +36,7 @@ function signIn() {
 }
 
 const NAV = [["#/", "gauge", "Overview"], ["#/users", "users", "Users"], ["#/berries", "cpu", "Berries"], ["#/kits", "key", "Kit codes"], ["#/firmware", "package", "Firmware OTA"],
-             ["#/releases", "upload", "App releases"], ["#/email", "mail", "Email"], ["#/invite", "send", "Invite"], ["#/tickets", "message", "Support"], ["#/audit", "list", "Audit log"], ["#/admins", "shield", "Admins"]];
+             ["#/releases", "upload", "App releases"], ["#/email", "mail", "Email"], ["#/invite", "send", "Invite"], ["#/orders", "package", "Orders"], ["#/products", "award", "Products"], ["#/tickets", "message", "Support"], ["#/audit", "list", "Audit log"], ["#/admins", "shield", "Admins"]];
 function shell(title, inner, actions = "") {
   const h = location.hash || "#/";
   root.innerHTML = `<div class="shell"><aside class="side scroll"><a class="brand" href="#/"><img src="/assets/logo.svg" alt="">BerryTwin<span class="adm">Admin</span></a>
@@ -216,6 +216,66 @@ async function tickets() {
     if (c) { await api("/admin/tickets/reply", { id: c.dataset.close, status: c.dataset.s }); tickets(); } };
 }
 
+/* ---------- shop: orders (order requests from /pages/shop/) and products ---------- */
+const inr = n => "₹" + Math.round(+n || 0).toLocaleString("en-IN");
+const OST = { new: ["New", "warn"], confirmed: ["Confirmed", "info"], paid: ["Paid", "ok"], shipped: ["Shipped", "ok"], delivered: ["Delivered", "ok"], cancelled: ["Cancelled", "bad"] };
+async function orders() {
+  shell("Orders", spin);
+  const j = await api("/admin/orders");
+  const open = j.orders.filter(o => !["delivered", "cancelled"].includes(o.status)).length;
+  $("#view").innerHTML = `<p class="muted small" style="margin-top:0">Order requests from the shop page. Confirm the order and send payment details; when you mark it <b>Paid</b> or <b>Shipped</b>, the customer gets their kit code by email automatically (berries × quantity slots, all apps included). ${open} open.</p>` +
+    (j.orders.length ? j.orders.map(o => `<div class="card" style="margin-bottom:12px">
+      <div class="row" style="gap:10px;flex-wrap:wrap"><b data-no-tr style="color:var(--ink)">${o.id}</b><span class="pill ${OST[o.status]?.[1] || ""}">${OST[o.status]?.[0] || o.status}</span><span class="small muted">${fmt(o.t)}</span><span class="grow"></span><b style="color:var(--ink)" data-no-tr>${inr(o.total)}</b></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px">
+        <div class="small" data-no-tr><b>${U(o.name)}</b>${o.org ? " · " + U(o.org) : ""}<br><a href="mailto:${esc(o.email)}">${U(o.email)}</a> · <a href="tel:${esc(o.phone.replace(/\s/g, ""))}">${U(o.phone)}</a> · <a target="_blank" href="https://wa.me/${esc(o.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1"))}">WhatsApp</a><br>${U(o.address)}, ${U(o.city)}${o.state ? ", " + U(o.state) : ""} ${U(o.pincode)}${o.gst ? "<br>GSTIN " + U(o.gst) : ""}</div>
+        <div class="small">${o.items.map(i => `<div data-no-tr>${U(i.name)} × ${i.qty} <span class="muted">(${i.berries * i.qty} berries)</span> — ${inr(i.price * i.qty)}</div>`).join("")}${o.kit_sent ? `<div class="muted" style="margin-top:6px">Kit code sent ${fmt(o.kit_sent)} (<span data-no-tr>${U(o.kit_hint || "")}</span>)</div>` : ""}${o.notes ? `<div class="notice small" style="margin-top:8px;white-space:pre-wrap" data-no-tr>${U(o.notes)}</div>` : ""}</div>
+      </div>
+      <details style="margin-top:10px"><summary class="small">History (${(o.history || []).length})</summary>${(o.history || []).map(h => `<div class="tiny muted">${fmt(h.t)} · ${OST[h.status]?.[0] || h.status} · <span data-no-tr>${U(h.by || "")}</span>${h.public_note ? ` · <span data-no-tr>${U(h.public_note)}</span>` : ""}${h.note ? ` · <i data-no-tr>${U(h.note)}</i>` : ""}</div>`).join("")}</details>
+      ${["delivered", "cancelled"].includes(o.status) ? "" : `<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+        <select data-st="${o.id}" style="width:auto">${Object.entries(OST).map(([k, v]) => `<option value="${k}" ${k === o.status ? "selected" : ""}>${v[0]}</option>`).join("")}</select>
+        <input data-pn="${o.id}" placeholder="Message to the customer (e.g. UPI ID and amount, tracking number)" style="flex:1;min-width:220px">
+        <label class="row small" style="gap:6px"><input type="checkbox" data-nf="${o.id}" checked style="width:auto">Email the customer</label>
+        <button class="btn sm" data-up="${o.id}">Update</button></div>`}
+    </div>`).join("") : `<div class="card"><p class="muted" style="margin:0">No orders yet. The shop is at <a href="/pages/shop/" target="_blank">berrytwin.netlify.app/pages/shop</a>.</p></div>`);
+  $("#view").onclick = async e => {
+    const b = e.target.closest("[data-up]"); if (!b) return;
+    const id = b.dataset.up, st = document.querySelector(`[data-st="${id}"]`).value;
+    if (st === "cancelled" && !confirm(T("Cancel this order?"))) return;
+    busy(b, true);
+    try {
+      const r = await api("/admin/orders/update", { id, status: st, public_note: document.querySelector(`[data-pn="${id}"]`).value, notify: document.querySelector(`[data-nf="${id}"]`).checked });
+      toast(r.kit_code ? T("Updated — kit code emailed to the customer") : r.mailed ? T("Updated and emailed") : T("Updated"));
+      orders();
+    } catch (x) { toast(x.message); busy(b, false); }
+  };
+}
+async function productsView() {
+  shell("Products", spin);
+  const j = await api("/admin/products");
+  let list = j.products.map(p => ({ ...p }));
+  const draw = () => {
+    $("#view").innerHTML = `<p class="muted small" style="margin-top:0">What the shop sells and for how much (₹, including GST). Changes go live on the shop page straight away. Every kit includes all the apps; its kit code gets berries × quantity slots.</p>` +
+      list.map((p, i) => `<div class="card" style="margin-bottom:12px" data-i="${i}"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+        <div><label>Name</label><input data-f="name" value="${esc(p.name)}"></div><div><label>ID (in links)</label><input data-f="id" value="${esc(p.id)}"></div>
+        <div><label>Berries in the kit</label><input data-f="berries" type="number" min="1" value="${p.berries}"></div><div><label>Price ₹</label><input data-f="price" type="number" min="0" value="${p.price}"></div>
+        <div><label>Was ₹ (optional)</label><input data-f="mrp" type="number" min="0" value="${p.mrp || ""}"></div><div><label>Badge (optional)</label><input data-f="badge" value="${esc(p.badge || "")}" placeholder="Most popular"></div></div>
+        <label style="margin-top:10px">Short description</label><input data-f="blurb" value="${esc(p.blurb || "")}">
+        <label style="margin-top:10px">What's included (one per line)</label><textarea data-f="features" rows="4">${esc((p.features || []).join("\n"))}</textarea>
+        <div class="row" style="margin-top:10px;gap:10px"><label class="row small" style="gap:6px"><input type="checkbox" data-f="active" ${p.active !== false ? "checked" : ""} style="width:auto">Show in the shop</label><span class="grow"></span>
+        ${i ? `<button class="btn ghost sm" data-mv="${i}">Move up</button>` : ""}<button class="btn danger sm" data-rm="${i}">Remove</button></div></div>`).join("") +
+      `<div class="row" style="gap:8px"><button class="btn ghost" id="padd">${icon("plus", 14)}Add a product</button><span class="grow"></span><a class="btn ghost" href="/pages/shop/" target="_blank">Open the shop</a><button class="btn" id="psave">Save changes</button></div>`;
+  };
+  const read = () => document.querySelectorAll("[data-i]").forEach(c => { const p = list[+c.dataset.i]; c.querySelectorAll("[data-f]").forEach(el => { const f = el.dataset.f; p[f] = f === "active" ? el.checked : f === "features" ? el.value.split("\n") : ["berries", "price", "mrp"].includes(f) ? +el.value : el.value; }); });
+  draw();
+  $("#view").onclick = async e => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.id === "padd") { read(); list.push({ id: "kit" + (list.length + 1), name: "New kit", berries: 3, price: 0, active: false, features: [] }); draw(); }
+    else if (t.dataset.rm != null) { read(); if (confirm(T("Remove this product from the shop?"))) { list.splice(+t.dataset.rm, 1); draw(); } }
+    else if (t.dataset.mv != null) { read(); const i = +t.dataset.mv; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); }
+    else if (t.id === "psave") { read(); busy(t, true); try { const r = await api("/admin/products", { products: list }); list = r.products; toast(T("Saved — the shop is updated")); draw(); } catch (x) { toast(x.message); busy(t, false); } }
+  };
+}
+
 async function audit() {
   shell("Audit log", spin);
   const j = await api("/admin/audit");
@@ -296,7 +356,7 @@ function adminWalkthrough(start = 0) {
 function adminWalkFirst() { if (!awSeen() && session && !document.querySelector(".modal-bg")) setTimeout(() => { if (!awSeen() && session && !document.querySelector(".modal-bg.awt")) adminWalkthrough(0); }, 400); }
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("#awt"); if (a) { e.preventDefault(); adminWalkthrough(0); } });
 
-const ROUTES = { "#/": overview, "#/users": users, "#/berries": berries, "#/kits": kits, "#/firmware": firmware, "#/releases": releases, "#/email": email, "#/invite": invite, "#/tickets": tickets, "#/audit": audit, "#/admins": admins };
+const ROUTES = { "#/": overview, "#/users": users, "#/berries": berries, "#/kits": kits, "#/firmware": firmware, "#/releases": releases, "#/email": email, "#/invite": invite, "#/orders": orders, "#/products": productsView, "#/tickets": tickets, "#/audit": audit, "#/admins": admins };
 async function render() {
   if (!session) return signIn();
   try { if (!whoami) whoami = await api("/admin/whoami"); await (ROUTES[location.hash || "#/"] || overview)(); adminWalkFirst(); }
