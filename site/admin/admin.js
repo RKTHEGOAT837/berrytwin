@@ -84,9 +84,9 @@ async function users() {
 async function berries() {
   shell("Berries", spin);
   const j = await api("/admin/devices");
-  $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Berry</th><th>Owner</th><th>Firmware</th><th>Battery</th><th>Last seen</th><th>Readings</th><th></th></tr>
+  $("#view").innerHTML = `<div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>Berry</th><th>Owner</th><th>Firmware</th><th>Last seen</th><th>Readings</th><th></th></tr>
     ${j.devices.map(d => `<tr><td><span class="dot ${d.online ? "on" : ""}" style="margin-right:6px"></span><b>${U(d.name)}</b><div class="tiny muted mono">${d.id.toUpperCase()}</div></td><td class="small">${U(d.owner || "— free —")}</td>
-      <td class="small">${U(d.fw)} <span class="tiny muted">${d.channel}</span></td><td>${d.battery ?? "–"}${d.battery != null ? "%" : ""}</td><td class="small">${ago(d.last_seen)}</td><td>${d.rows}</td>
+      <td class="small">${U(d.fw)} <span class="tiny muted">${d.channel}</span></td><td class="small">${ago(d.last_seen)}</td><td>${d.rows}</td>
       <td>${d.owner ? `<button class="btn danger sm" data-id="${d.id}">Release</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">No berries have been paired yet.</td></tr>`}</table></div>`;
   $("#view").onclick = async e => { const b = e.target.closest("button[data-id]"); if (!b) return; if (!confirm(T("Remove this berry from its owner so it can be paired again?"))) return; await api("/admin/devices/release", { id: b.dataset.id }); berries(); };
 }
@@ -310,7 +310,7 @@ const AW_ART = {
 const AW_STEPS = [
   ["welcome", "Welcome to the admin portal", ["Use the menu on the left to move between the tools.", "Your admin session lasts 12 hours, then you sign in again with an email code."]],
   ["overview", "Overview", ["See users, paired berries, trips, open tickets and app versions at a glance.", "A yellow notice at the top means email is not set up yet."]],
-  ["people", "Users and Berries", ["Users lists every account: search it, and suspend or restore someone.", "Berries lists every logger with its owner, firmware and battery, and Release frees one for pairing again."]],
+  ["people", "Users and Berries", ["Users lists every account: search it, and suspend or restore someone.", "Berries lists every logger with its owner and firmware, and Release frees one for pairing again."]],
   ["kits", "Kit codes", ["Click Generate codes to make activation codes for new kit boxes and download them as a CSV.", "Codes are shown only once, so save them straight away."]],
   ["firmware", "Firmware OTA", ["Upload a new berry firmware file and publish it to beta first, then move it to stable.", "Owners' apps install it on their berries over Bluetooth.", "Withdraw a release if something goes wrong."]],
   ["releases", "App releases", ["Set the latest version, minimum version, download link and notes for every app.", "Write an in-app notice to show a message at the top of every app."]],

@@ -175,7 +175,7 @@ function rerenderIfNeeds() { if (currentSection === "tools") route(); }
 /* ---------- top bar pills ---------- */
 function pills() {
   const bp = $("#berryPill"), ap = $("#acctPill");
-  if (B.connected) { bp.className = "pill ok"; bp.innerHTML = I("bluetooth") + esc(`${B.name || "berry"}${B.info ? " · " + B.info.fw + " · " + B.info.bat + "%" : ""}`); }
+  if (B.connected) { bp.className = "pill ok"; bp.innerHTML = I("bluetooth") + esc(`${B.name || "berry"}${B.info ? " · " + B.info.fw + (B.info.bat != null ? " · " + B.info.bat + "%" : "") : ""}`); }
   else { bp.className = "pill"; bp.innerHTML = I("bluetooth") + "No berry"; }
   if (session && account) { ap.className = "pill ok"; ap.innerHTML = I("user") + `<span data-no-tr>${esc(account.email)}</span>`; } else { ap.className = "pill"; ap.innerHTML = I("user") + "Signed out"; }
   const np = $("#netPill"); np.className = "pill " + (navigator.onLine ? "ok" : "bad"); np.innerHTML = `<span class="sdot"></span>${navigator.onLine ? "Online" : "Offline"}`;
@@ -281,7 +281,7 @@ VIEWS.devices = v => {
         <pre class="term tiny" id="actOut" style="margin-top:12px;min-height:60px;max-height:180px">Results appear here.</pre></div>
       <div class="card"><h3>Cloud record</h3><div id="cloudRec" class="small muted">${session ? "Loading…" : `Sign in under <a href="#/account">Cloud account</a> to compare with the cloud and pair this berry to your account.`}</div></div>
     </div></div>` : `<div class="card"><h3>What you can do here</h3><ul class="small muted">
-      <li>See everything the berry reports: firmware, battery, rows logged and unsent, clock, hotspots saved, pairing, sensors and config.</li>
+      <li>See everything the berry reports: firmware, rows logged and unsent, clock, hotspots saved, pairing, sensors and config.</li>
       <li>Blink its LED to find it in a crate, reboot it, forget pairing, or wipe its log.</li>
       <li>Then use the other tools on the left — they all share this connection.</li></ul></div>`}`;
   const sa = $("#scanAll", v); if (sa) sa.onchange = () => store.set("scanAll", sa.checked);
@@ -293,7 +293,7 @@ VIEWS.devices = v => {
     const cfg = info.config || {};
     const linkPill = info.link ? `<span class="pill ${info.link === "ok" ? "ok" : info.link === "lost" ? "bad" : ""}">${esc(info.link)}</span>` : "—";
     const rows = [["Device ID", `<span class="mono">${esc(info.id)}</span>`], ["Firmware", `${esc(info.fw)} ${info.fw_latest && info.fw_latest !== info.fw ? `<span class="pill warn">cloud has ${esc(info.fw_latest)}</span>` : ""}`],
-      ["Hardware", esc(info.hw)], ["Battery", info.bat != null ? info.bat + " %" : "—"], ["Rows logged", info.rows], ["Unsent rows", info.unsent], ["Next seq", info.seq],
+      ["Hardware", esc(info.hw)], ["Battery", info.bat != null ? info.bat + " %" : "Not measured"], ["Rows logged", info.rows], ["Unsent rows", info.unsent], ["Next seq", info.seq],
       ["Berry clock", `${fmtDT(info.t)} ${info.time_ok ? `<span class="pill ok">set</span>` : `<span class="pill warn">not set</span>`}`],
       ["Hotspots saved", info.wifi + " / 3"], ["Hotspot link", linkPill], ["Last sync", info.last_sync ? fmtDT(info.last_sync) + " (" + fmtAgo(info.last_sync) + ")" : "—"],
       ["Paired", info.paired ? "yes" : "no"], ["Pair mode", info.pair_mode ? `<span class="pill warn">ON now</span>` : "off"],
@@ -442,11 +442,10 @@ VIEWS.sensors = v => {
     <div class="tiny" id="lerr" style="color:var(--bad);margin-top:6px"></div></div>
   <div class="stats" style="margin-bottom:6px">
     <div class="stat"><div class="l">Knock (last row)</div><div class="v" id="sG">—</div></div><div class="stat"><div class="l">Temperature</div><div class="v" id="sT">—</div></div>
-    <div class="stat"><div class="l">Squeeze</div><div class="v" id="sS">—</div></div><div class="stat"><div class="l">Battery</div><div class="v" id="sB">—</div></div></div>
+    <div class="stat"><div class="l">Squeeze</div><div class="v" id="sS">—</div></div></div>
   <div class="chlabel"><span>Knock peak g</span><span class="muted" id="cG"></span></div><canvas class="ch" id="chG"></canvas>
   <div class="chlabel"><span>Temperature °C</span><span class="muted" id="cT"></span></div><canvas class="ch" id="chT"></canvas>
-  <div class="chlabel"><span>Squeeze %</span><span class="muted" id="cS"></span></div><canvas class="ch" id="chS"></canvas>
-  <div class="chlabel"><span>Battery %</span><span class="muted" id="cB"></span></div><canvas class="ch" id="chB"></canvas>`;
+  <div class="chlabel"><span>Squeeze %</span><span class="muted" id="cS"></span></div><canvas class="ch" id="chS"></canvas>`;
   const cfg = B.info?.config || { shock_warn_g: 3, shock_bad_g: 6, temp_lo_c: 0, temp_hi_c: 10, squeeze_warn: 40, squeeze_bad: 70 };
   live.redraw = () => {
     if (!$("#chG", v)) return;
@@ -454,13 +453,11 @@ VIEWS.sensors = v => {
     $("#sG", v).textContent = lk ? lk[1].toFixed(2) + " g" : (last?.g != null ? last.g.toFixed(2) + " g" : "—");
     $("#sT", v).textContent = last?.temp != null ? last.temp.toFixed(1) + " °C" : "—";
     $("#sS", v).textContent = last?.sq != null ? last.sq + " %" : "—";
-    $("#sB", v).textContent = last?.bat != null ? last.bat + " %" : "—";
-    $("#cG", v).textContent = live.knocks.length + " rows"; $("#cT", v).textContent = $("#cS", v).textContent = $("#cB", v).textContent = S.length + " samples";
+    $("#cG", v).textContent = live.knocks.length + " rows"; $("#cT", v).textContent = $("#cS", v).textContent = S.length + " samples";
     const gp = live.knocks.map(k => [k[0], k[1]]).concat(S.filter(s => s.g != null).map(s => [s.t, s.g]));
     drawChart($("#chG", v), gp, { bars: true, span: sp, min: 0, unit: "", lines: [{ v: cfg.shock_warn_g, color: "#b45309" }, { v: cfg.shock_bad_g, color: "#b91c1c" }] });
     drawChart($("#chT", v), S.map(s => [s.t, s.temp]), { color: "#1d4ed8", span: sp, lines: [{ v: cfg.temp_lo_c, color: "#93c5fd" }, { v: cfg.temp_hi_c, color: "#b91c1c" }] });
     drawChart($("#chS", v), S.map(s => [s.t, s.sq]), { color: "#6d28d9", span: sp, min: 0, max: 100, lines: [{ v: cfg.squeeze_warn, color: "#b45309" }, { v: cfg.squeeze_bad, color: "#b91c1c" }] });
-    drawChart($("#chB", v), S.map(s => [s.t, s.bat]), { color: "#15803d", span: sp, min: 0, max: 100 });
     $("#lerr", v).textContent = live.lastErr ? "Last poll: " + live.lastErr : "";
     const rb = $("#rec", v); if (live.rec) rb.innerHTML = I("rec") + " Recording… (" + live.rec.length + ")"; $("#csv", v).disabled = !(live.rec && live.rec.length);
   };
@@ -637,7 +634,7 @@ const fw = { bin: null, sha: null, version: null, from: "", ota: null, abort: nu
 VIEWS.firmware = v => {
   v.innerHTML = head("Firmware", "Update a berry over Bluetooth (OTA) or flash a board over USB") + `
   <div class="cols2"><div class="card"><h3>${I("bluetooth")} Over Bluetooth (OTA)</h3>
-    ${needBerry()}${B.info ? `<p class="small">Berry runs <b>${esc(B.info.fw)}</b> (${esc(B.info.hw)})${B.info.fw_latest ? ` · cloud says latest is <b>${esc(B.info.fw_latest)}</b>` : ""}. Battery ${esc(B.info.bat)} %.</p>` : ""}
+    ${needBerry()}${B.info ? `<p class="small">Berry runs <b>${esc(B.info.fw)}</b> (${esc(B.info.hw)})${B.info.fw_latest ? ` · cloud says latest is <b>${esc(B.info.fw_latest)}</b>` : ""}${B.info.bat != null ? `. Battery ${esc(B.info.bat)} %` : ""}.</p>` : ""}
     <div class="tabs" id="srcTabs"><button data-src="cloud" class="on">Cloud release</button><button data-src="local">Local .bin file</button></div>
     <div id="srcCloud"><div class="row"><select id="chan" style="width:auto"><option value="stable">stable</option><option value="beta">beta</option></select>
       <input id="model" value="${esc(B.info?.hw || "bt-c3")}" style="width:120px" title="model"><button class="btn ghost" id="chk">Check latest</button><button class="btn ghost" id="dl" disabled>Download &amp; verify</button></div>
@@ -881,10 +878,10 @@ function simulate(o) {
     const oi = inOut(x);
     if (oi >= 0 && !lostOpen && x - outs[oi][0] >= 0) { flags |= 4; lostOpen = true; lastLost = oi; }
     if (oi < 0 && lostOpen) { flags |= 8; lostOpen = false; }
-    rows.push([x, +g.toFixed(2), +temp.toFixed(2), sq, Math.round(bat), flags]);
+    rows.push([x, +g.toFixed(2), +temp.toFixed(2), sq, null, flags]);   // the berry has no battery sensing
     // knock events between log rows
     const lam = o.knocks / 3600 * o.logInterval * (tr[3] > 0 ? 1 : 0.1) * (tr[5] > 1 ? 1.8 : 1);
-    if (R() < lam) { const kt = x + Math.floor(R() * o.logInterval); if (kt <= tEnd) { const kg = +(o.warn + Math.pow(R(), 2.2) * (o.warn * 2.4)).toFixed(2); rows.push([kt, kg, +temp.toFixed(2), sq, Math.round(bat), 1]); } }
+    if (R() < lam) { const kt = x + Math.floor(R() * o.logInterval); if (kt <= tEnd) { const kg = +(o.warn + Math.pow(R(), 2.2) * (o.warn * 2.4)).toFixed(2); rows.push([kt, kg, +temp.toFixed(2), sq, null, 1]); } }
   }
   rows.sort((a, b) => a[0] - b[0]);
   return { rows, gps: gpsPts, outs, stops, total, tEnd, dist: track.length ? track[track.length - 1][4] : 0 };
@@ -906,7 +903,6 @@ VIEWS.simulator = v => {
     <div class="field"><label>Temperature</label><select id="cold"><option value="1" ${o.cold ? "selected" : ""}>cold chain (reefer)</option><option value="0" ${o.cold ? "" : "selected"}>ambient (day/night)</option></select></div>
     <div class="field"><label>Base temp (°C)</label><input type="number" id="tempBase" value="${o.tempBase}" step="0.5"></div>
     <div class="field"><label>Squeeze base (%)</label><input type="number" id="sq" value="${o.sq}" min="0" max="100"></div>
-    <div class="field"><label>Battery start / drain %/h</label><div class="row" style="flex-wrap:nowrap"><input type="number" id="bat" value="${o.bat}" min="5" max="100"><input type="number" id="drain" value="${o.drain}" step="0.1" min="0"></div></div>
     <div class="field"><label>Hotspot outages</label><input type="number" id="outages" value="${o.outages}" min="0" max="10"></div>
     <div class="field"><label>Outage length (min, ±50 %)</label><input type="number" id="outMin" value="${o.outMin}" min="5" max="240"></div>
     <div class="field"><label>Random seed</label><input type="number" id="seed" value="${o.seed}"></div></div>
@@ -921,7 +917,7 @@ VIEWS.simulator = v => {
       <div class="row"><button class="btn leaf" id="upl" disabled>${I("cloud")} Upload to cloud</button><button class="btn sm ghost" id="rel">${I("refresh")} Reload berries &amp; trips</button><span class="small" id="upRes"></span></div>
       <p class="tiny muted" style="margin-top:8px">Readings go to POST /api/devices/&lt;id&gt;/upload (duplicates skipped), the track to POST /api/trips/&lt;id&gt;/gps. A new test trip is named “TEST …” so you can delete it later in the Dashboard.</p>`
     : `<div class="notice info small">To send the data to the cloud, <a href="#/account">sign in</a> as the owner of a berry. Export works offline.</div>`}</div>`;
-  const ids = ["hours", "speed", "logInterval", "gpsInterval", "knocks", "warn", "tempBase", "sq", "bat", "drain", "outages", "outMin", "seed"];
+  const ids = ["hours", "speed", "logInterval", "gpsInterval", "knocks", "warn", "tempBase", "sq", "outages", "outMin", "seed"];
   const read = () => { const x = {}; ids.forEach(k => x[k] = +$("#" + k, v).value); x.cold = $("#cold", v).value === "1"; x.excursion = $("#excursion", v).checked; x.endNow = $("#endNow", v).value === "1"; x.startAt = $("#startAt", v).value; return x; };
   const drawMap = () => {
     const cv = $("#map", v), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
@@ -1151,7 +1147,7 @@ const DW_STEPS = [
   ["intro", "Welcome to Developer tools", ["These tools talk to a berry directly over Bluetooth and USB.", "Pick a tool from the menu on the left.", "They keep working when the laptop is offline."]],
   ["devices", "Devices: connect a berry", ["Switch the berry on, keep it within 2 metres and click Scan & connect.", "Then refresh its info, blink it to find it, sync its clock, reboot it or clear its log."]],
   ["console", "BLE console", ["Send raw JSON commands to the berry and see every reply and notification with a timestamp.", "Use the quick buttons for common commands and the filters to hide what you don't need."]],
-  ["sensors", "Live sensors", ["Click Start to watch knocks, temperature, squeeze and battery as live charts.", "Click Record to capture the readings, then save them as a CSV file."]],
+  ["sensors", "Live sensors", ["Click Start to watch knocks, temperature and squeeze as live charts.", "Click Record to capture the readings, then save them as a CSV file."]],
   ["config", "Config editor and calibration", ["Read the berry's settings, change thresholds and intervals, and push them over Bluetooth.", "To calibrate the squeeze sensor, click Set zero with nothing on the lid, then Set full while pressing hard."]],
   ["hotspot", "Hotspot and Log", ["Save up to three hotspots and run the Wi-Fi test before a trip.", "In Log, dump the berry's rows, check them, export a CSV or upload them to the cloud."]],
   ["firmware", "Firmware: Bluetooth or USB", ["Over Bluetooth, pick a cloud release or a local .bin file and click Start update.", "Over USB, plug in a data cable and click Connect & flash to set up a new or broken board."]],

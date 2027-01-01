@@ -237,7 +237,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
       <View style={s.ble}>
         <View style={s.row}><Icon name="bluetooth" size={20} color={C.info} /><Text style={[s.bleH, dirStyle]} numberOfLines={1}>{t("connected")} · {bName}</Text></View>
         <View style={s.stats}>
-          <Stat k={t("battery")} v={bInfo.bat != null ? `${bInfo.bat}%` : "—"} />
+          {bInfo.bat != null ? <Stat k={t("battery")} v={`${bInfo.bat}%`} /> : null}
           <Stat k={t("unsent")} v={String(unsent)} warn={unsent > 0} />
           <Stat k={t("link")} v={bInfo.link === "ok" ? <Icon name="check-circle" size={26} color={C.ok} /> : bInfo.link === "lost" ? <Icon name="wifi-off" size={26} color={C.lost} /> : "—"} />
         </View>
@@ -344,7 +344,7 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
                   <Text style={[s.devName, dirStyle]}>{d.label || d.name}</Text>
                   {d.label && d.name ? <Text style={[s.small, dirStyle]}>{d.name}</Text> : null}
                 </View>
-                <IconLine icon="battery" style={[s.line, { marginTop: 0 }]}><Text style={[s.b, dirStyle]}>{d.battery != null ? `${d.battery}%` : "—"}</Text></IconLine>
+                {d.battery != null ? <IconLine icon="battery" style={[s.line, { marginTop: 0 }]}><Text style={[s.b, dirStyle]}>{`${d.battery}%`}</Text></IconLine> : null}
               </View>
               <View style={[s.row, { marginTop: 8 }]}><Dot color={d.online ? C.ok : C.faint} />
                 <Text style={[s.line, { marginTop: 0 }, dirStyle]}>{d.online ? t("online") : t("seen")} · {ago(lastSeen)}</Text></View>
