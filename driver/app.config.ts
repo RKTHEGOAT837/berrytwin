@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   name: "BerryTwin Driver",
   slug: "berrytwin-driver",
   owner: process.env.EXPO_OWNER || undefined,
-  version: "2.3.1",
+  version: "2.3.2",
   scheme: "berrytwindriver",
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -40,7 +40,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "in.khetlabs.berrytwin.driver",
-    versionCode: 6,
+    versionCode: 7,
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundImage: "./assets/adaptive-icon-bg.png" },
     permissions: [
       "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT",

@@ -100,7 +100,7 @@ function mailShell(title, bodyHtml) {
   return `<!doctype html><html><body style="margin:0;background:#fff5f6;font-family:Segoe UI,Arial,sans-serif">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
 <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #f3d3d8">
-<tr><td style="background:#c8102e;padding:18px 26px;color:#fff;font-size:20px;font-weight:700">🍓 BerryTwin</td></tr>
+<tr><td align="left" style="background:#ffffff;padding:20px 26px 16px;border-bottom:4px solid #c8102e"><a href="https://berrytwin.netlify.app" style="text-decoration:none"><img src="https://berrytwin.netlify.app/assets/email-logo.png" width="200" height="54" alt="BerryTwin" style="display:block;border:0;outline:none;width:200px;height:auto;max-width:200px;font-family:Segoe UI,Arial,sans-serif;font-size:22px;font-weight:700;color:#c8102e"></a></td></tr>
 <tr><td style="padding:26px;color:#2b1d20;font-size:15px;line-height:1.55">
 <h1 style="font-size:21px;margin:0 0 12px">${esc(title)}</h1>${bodyHtml}</td></tr>
 <tr><td style="padding:16px 26px;background:#fbf0f2;color:#8a6b70;font-size:12px">
