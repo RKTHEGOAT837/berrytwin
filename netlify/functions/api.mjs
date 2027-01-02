@@ -977,17 +977,28 @@ var MailError = class extends Error {
     this.code = code;
   }
 };
+var MAIL_BRAND = { name: "BerryTwin", accent: "#be123c", site: "https://berrytwin.netlify.app", tagline: "Fresh produce transit monitoring" };
+var MAIL = { page: "#f1f5f9", card: "#ffffff", line: "#e2e8f0", ink: "#0f172a", text: "#334155", muted: "#64748b", soft: "#f8fafc" };
+function mailButton(href, label, kind = "primary") {
+  const p = kind === "primary";
+  return `<a href="${esc(href)}" style="display:inline-block;background:${p ? MAIL_BRAND.accent : "#ffffff"};color:${p ? "#ffffff" : MAIL.ink};border:1px solid ${p ? MAIL_BRAND.accent : "#cbd5e1"};padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">${esc(label)}</a>`;
+}
+var mailQuote = (html) => `<div style="white-space:pre-wrap;background:${MAIL.soft};border:1px solid ${MAIL.line};border-left:3px solid ${MAIL_BRAND.accent};padding:12px 14px;border-radius:6px;margin:12px 0;color:${MAIL.text}">${html}</div>`;
 function mailShell(title, bodyHtml) {
-  return `<!doctype html><html><body style="margin:0;background:#fff5f6;font-family:Segoe UI,Arial,sans-serif">
-<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
-<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #f3d3d8">
-<tr><td align="left" style="background:#ffffff;padding:20px 26px 16px;border-bottom:4px solid #c8102e"><a href="https://berrytwin.netlify.app" style="text-decoration:none"><img src="https://berrytwin.netlify.app/assets/email-logo.png" width="200" height="54" alt="BerryTwin" style="display:block;border:0;outline:none;width:200px;height:auto;max-width:200px;font-family:Segoe UI,Arial,sans-serif;font-size:22px;font-weight:700;color:#c8102e"></a></td></tr>
-<tr><td style="padding:26px;color:#2b1d20;font-size:15px;line-height:1.55">
-<h1 style="font-size:21px;margin:0 0 12px">${esc(title)}</h1>${bodyHtml}</td></tr>
-<tr><td style="padding:16px 26px;background:#fbf0f2;color:#8a6b70;font-size:12px">
-BerryTwin by KhetLabs \xB7 Fresh produce transit monitoring \xB7 Ahmedabad, India<br>
-You received this because this address was used with BerryTwin.</td></tr>
-</table></td></tr></table></body></html>`;
+  const B = MAIL_BRAND, F = "Inter,Segoe UI,Helvetica,Arial,sans-serif";
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><style>a{color:${B.accent}}</style></head>
+<body style="margin:0;padding:0;background:${MAIL.page};font-family:${F};-webkit-text-size-adjust:100%">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${MAIL.page}"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:${MAIL.card};border:1px solid ${MAIL.line};border-radius:10px;border-top:3px solid ${B.accent}">
+<tr><td style="padding:22px 28px 18px;border-bottom:1px solid ${MAIL.line}"><a href="${B.site}" style="text-decoration:none"><img src="${B.site}/assets/email-logo.png" width="150" alt="${B.name}" style="display:block;border:0;outline:none;width:150px;height:auto;max-width:150px;font-family:${F};font-size:18px;font-weight:700;color:${B.accent}"></a></td></tr>
+<tr><td style="padding:26px 28px 28px;color:${MAIL.text};font-size:15px;line-height:1.6">
+<h1 style="font-size:19px;line-height:1.3;font-weight:600;color:${MAIL.ink};margin:0 0 14px">${esc(title)}</h1>${bodyHtml}</td></tr>
+</table>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px"><tr><td style="padding:18px 28px;color:${MAIL.muted};font-size:12px;line-height:1.6">
+<b style="color:${MAIL.text}">${B.name}</b> \xB7 ${B.tagline}<br>
+KhetLabs \xB7 Anand Niketan Satellite, Ahmedabad, India \xB7 <a href="${B.site}" style="color:${MAIL.muted}">${B.site.replace("https://", "")}</a><br>
+You received this because this address was used with ${B.name}.</td></tr></table>
+</td></tr></table></body></html>`;
 }
 async function sendMail({ to, subject, html, text, replyTo }) {
   const key = env("BREVO_API_KEY"), from = env("BREVO_SENDER_EMAIL");
@@ -1116,7 +1127,7 @@ async function authRequest(body, req, forAdmin) {
   const html = mailShell(forAdmin ? "Your admin sign-in code" : "Your BerryTwin sign-in code", `
 <p>${first ? "Hi " + esc(first) + "," : "Hello,"}</p>
 <p>Use this code to sign in${forAdmin ? " to the BerryTwin admin portal" : ""}:</p>
-<p style="font-size:34px;letter-spacing:8px;font-weight:800;color:#c8102e;margin:18px 0">${code}</p>
+<p style="font:600 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:8px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 0;text-align:center;margin:18px 0">${code}</p>
 <p>It works once and expires in 10 minutes. If you did not ask for it, you can ignore this email.</p>`);
   try {
     await sendMail({
@@ -1819,7 +1830,7 @@ async function route(req, url, path, method, body, context) {
           replyTo: email2,
           subject: `[BerryTwin ${id}] ${topic} \u2014 ${name || email2}`,
           html: mailShell("New support message", `<p><b>From:</b> ${esc(name)} &lt;${esc(email2)}&gt;<br><b>Topic:</b> ${esc(topic)}<br><b>Ticket:</b> ${id}</p>
-<div style="white-space:pre-wrap;background:#fbf0f2;padding:12px;border-radius:8px">${esc(message)}</div>`)
+${mailQuote(esc(message))}`)
         });
         forwarded = true;
       } catch {
@@ -1830,7 +1841,7 @@ async function route(req, url, path, method, body, context) {
         to: email2,
         subject: `We got your message (${id})`,
         html: mailShell("Thanks \u2014 we've got your message", `<p>Hi ${esc(name || "there")},</p><p>Your ticket number is <b>${id}</b>. We usually reply within one working day.</p>
-<div style="white-space:pre-wrap;background:#fbf0f2;padding:12px;border-radius:8px">${esc(message)}</div>`)
+${mailQuote(esc(message))}`)
       });
       acked = true;
     } catch {
@@ -1871,7 +1882,7 @@ async function route(req, url, path, method, body, context) {
           to: owner,
           replyTo: email2,
           subject: `[BerryTwin order ${id}] ${inr(total)} \u2014 ${name}${org ? " (" + org + ")" : ""}`,
-          html: mailShell("New order request", `<p><b>${esc(name)}</b>${org ? " \xB7 " + esc(org) : ""}<br>${esc(email2)} \xB7 ${esc(phone)}<br>${esc(address)}, ${esc(city)}${state ? ", " + esc(state) : ""} ${esc(pincode)}${gst ? "<br>GSTIN " + esc(gst) : ""}</p>${orderTable(o)}${notes ? `<p style="white-space:pre-wrap;background:#fbf0f2;padding:10px;border-radius:8px">${esc(notes)}</p>` : ""}<p>Confirm it in the admin portal \u2192 Orders. When you mark it Paid or Shipped, the customer gets their kit code automatically.</p>`)
+          html: mailShell("New order request", `<p><b>${esc(name)}</b>${org ? " \xB7 " + esc(org) : ""}<br>${esc(email2)} \xB7 ${esc(phone)}<br>${esc(address)}, ${esc(city)}${state ? ", " + esc(state) : ""} ${esc(pincode)}${gst ? "<br>GSTIN " + esc(gst) : ""}</p>${orderTable(o)}${notes ? mailQuote(esc(notes)) : ""}<p>Confirm it in the admin portal \u2192 Orders. When you mark it Paid or Shipped, the customer gets their kit code automatically.</p>`)
         });
       } catch {
       }
@@ -2418,7 +2429,7 @@ async function route(req, url, path, method, body, context) {
         replyTo: email,
         subject: `BerryTwin trip report: ${t.name}`,
         html: mailShell(`Trip report: ${t.name}`, `<p>${esc(t.from || "?")} \u2192 ${esc(t.to || "?")} \xB7 ${rep.distance_km} km${rep.link_events.filter((e) => e.kind === "lost").length ? " \xB7 hotspot lost " + rep.link_events.filter((e) => e.kind === "lost").length + "\xD7" : ""} \xB7 ${new Date(t.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
-<table cellpadding="0" cellspacing="0" style="width:100%;font-size:13px;border-collapse:collapse"><tr style="background:#fbf0f2"><th align="left" style="padding:6px">Berry</th><th align="left" style="padding:6px">Grade</th><th align="left" style="padding:6px">Knocks</th><th align="left" style="padding:6px">Temperature</th><th align="left" style="padding:6px">Squeeze</th></tr>${rowsHtml}</table>
+<table cellpadding="0" cellspacing="0" style="width:100%;font-size:13px;border-collapse:collapse"><tr style="background:#f8fafc"><th align="left" style="padding:6px">Berry</th><th align="left" style="padding:6px">Grade</th><th align="left" style="padding:6px">Knocks</th><th align="left" style="padding:6px">Temperature</th><th align="left" style="padding:6px">Squeeze</th></tr>${rowsHtml}</table>
 <p style="font-size:12px;color:#8a6b70">${esc(rep.method)}</p>
 <p>Open the trip in the BerryTwin app to see the bruise map.${t.share ? ` Or view the <a href="https://berrytwin.netlify.app/app/#/shared/${t.share}">shared report</a>.` : ""}</p>`)
       });
@@ -2700,7 +2711,7 @@ async function adminRoute(req, url, path, method, body) {
           to: o.email,
           subject: `BerryTwin order ${o.id}: ${steps[status]}`,
           html: mailShell(steps[status], `<p>Hi ${esc(o.name.split(" ")[0])},</p>${publicNote ? `<p style="white-space:pre-wrap">${esc(publicNote)}</p>` : ""}${orderTable(o)}
-${kit ? `<p>Your kit code gives you <b>${o.items.reduce((t, i) => t + i.berries * i.qty, 0)} berry slots</b> and access to all the BerryTwin apps:</p><p style="font-size:22px;font-weight:800;letter-spacing:3px;color:#c8102e">${kit}</p><ol><li>Download the app: <a href="https://berrytwin.netlify.app/download/">berrytwin.netlify.app/download</a></li><li>Sign in with this email.</li><li>Account \u2192 Kit \u2192 enter the code \u2192 Activate.</li><li>Pair each berry and start your first trip.</li></ol>` : ""}
+${kit ? `<p>Your kit code gives you <b>${o.items.reduce((t, i) => t + i.berries * i.qty, 0)} berry slots</b> and access to all the BerryTwin apps:</p><p style="font:600 20px ui-monospace,Menlo,Consolas,monospace;letter-spacing:3px;color:#0f172a">${kit}</p><ol><li>Download the app: <a href="https://berrytwin.netlify.app/download/">berrytwin.netlify.app/download</a></li><li>Sign in with this email.</li><li>Account \u2192 Kit \u2192 enter the code \u2192 Activate.</li><li>Pair each berry and start your first trip.</li></ol>` : ""}
 <p>Order status: <a href="https://berrytwin.netlify.app/pages/shop/?order=${o.id}">berrytwin.netlify.app/pages/shop</a></p>`)
         });
         mailed = true;
@@ -2784,18 +2795,18 @@ ${kit ? `<p>Your kit code gives you <b>${o.items.reduce((t, i) => t + i.berries 
     }
     const first = name ? esc(name.split(" ")[0]) : "there";
     const appPart = kind !== "admin" ? `<p><b>Get the BerryTwin app</b> for Windows, Mac, Android or iPhone, then sign in with this email address (${esc(email)}) \u2014 we'll email you a 6-digit code each time.</p>
-<p><a href="https://berrytwin.netlify.app/download/" style="display:inline-block;background:#c8102e;color:#fff;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:700">Download BerryTwin</a></p>
-${kitCode ? `<p>Your kit activation code (Account \u2192 Activate kit):</p><p style="font-size:22px;font-weight:800;letter-spacing:3px;color:#c8102e">${kitCode}</p>` : ""}
+<p>${mailButton("https://berrytwin.netlify.app/download/", "Download BerryTwin", "primary")}</p>
+${kitCode ? `<p>Your kit activation code (Account \u2192 Activate kit):</p><p style="font:600 20px ui-monospace,Menlo,Consolas,monospace;letter-spacing:3px;color:#0f172a">${kitCode}</p>` : ""}
 <p>New to BerryTwin? <a href="https://berrytwin.netlify.app/app/">Try the live simulation</a> or watch the <a href="https://berrytwin.netlify.app/media/berry-setup.mp4">setup video</a>.</p>` : "";
     const adminPart = kind !== "app" ? `<p><b>You've been made a BerryTwin administrator.</b> Open the admin portal and sign in with this email address (${esc(email)}):</p>
-<p><a href="https://berrytwin.netlify.app/admin/" style="display:inline-block;background:#2f8f46;color:#fff;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:700">Open the admin portal</a></p>` : "";
+<p>${mailButton("https://berrytwin.netlify.app/admin/", "Open the admin portal", "secondary")}</p>` : "";
     try {
       await sendMail({
         to: email,
         replyTo: who,
         subject: kind === "app" ? "You're invited to BerryTwin" : kind === "admin" ? "You're invited to the BerryTwin admin portal" : "You're invited to BerryTwin and its admin portal",
         html: mailShell("You're invited to BerryTwin", `<p>Hi ${first},</p><p>${esc(who)} invited you to BerryTwin \u2014 fruit-shaped loggers that show where produce gets knocked, squeezed or warmed on the way to market.</p>
-${note ? `<div style="white-space:pre-wrap;background:#fbf0f2;padding:12px;border-radius:8px;margin:12px 0">${esc(note)}</div>` : ""}${appPart}${adminPart}`)
+${note ? `${mailQuote(esc(note))}` : ""}${appPart}${adminPart}`)
       });
     } catch (e) {
       return json(502, { error: "Could not send the invite: " + e.message });

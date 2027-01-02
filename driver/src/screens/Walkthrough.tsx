@@ -65,7 +65,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   pic: { height: 220, alignItems: "center", justifyContent: "center", marginTop: 20, marginBottom: 10 },
   ring: { width: 156, height: 156, borderRadius: 78, alignItems: "center", justifyContent: "center" },
   step: { fontSize: 14, fontWeight: "600", color: C.muted, textAlign: "center", letterSpacing: 0.5, marginBottom: 6 },
-  title: { fontSize: 26, fontWeight: "700", color: C.ink, textAlign: "center", marginBottom: 10, letterSpacing: -0.4 },
+  title: { fontSize: 22, fontWeight: "700", color: C.ink, textAlign: "center", marginBottom: 10, letterSpacing: -0.4 },
   body: { fontSize: 18, lineHeight: 27, color: C.text, textAlign: "center", minHeight: 108 },
   dots: { flexDirection: "row", justifyContent: "center", marginVertical: 18 },
   d: { width: 28, height: 4, borderRadius: 2, backgroundColor: C.line, marginHorizontal: 3 },

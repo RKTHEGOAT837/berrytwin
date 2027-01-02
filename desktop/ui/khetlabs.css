@@ -1,0 +1,137 @@
+/* KhetLabs design system v1.0 — the one theme shared by every KhetLabs product.
+   Used by BerryTwin and FeedGuard: websites, web apps, admin portals and the desktop apps' own screens.
+   The phone apps use the same values from src/khetlabs.ts.
+
+   ONE FILE, TWO REPOS. The master copy is RKTHEGOAT837/berrytwin site/assets/khetlabs.css.
+   HetanshHaria/feedguard keeps an identical copy at site/assets/khetlabs.css (and desktop/ui/khetlabs.css).
+   Change it here, then copy it unchanged; do not edit a copy on its own.
+
+   Load it after the product stylesheet (bt.css or fg.css and the page's own CSS).
+   theme.js sets <html data-brand="berrytwin|feedguard" data-theme="light|dark">; the brand picks the accent.
+
+   Rules of the look: slate neutrals, one accent used sparingly, 15 px body text, weights 500-650,
+   8 px corners, 1 px hairlines, flat surfaces with a light shadow, status shown by a small coloured
+   marker and a word (never a whole card filled with colour), no decorative motion. */
+
+/* ---------- tokens ---------- */
+:root{
+  color-scheme:light;
+  --ink:#0f172a; --text:#334155; --muted:#56657a; --faint:#94a3b8;
+  --line:#e2e8f0; --line-2:#f1f5f9; --line-3:#cbd5e1; --bg:#f8fafc; --surface:#ffffff; --card:#ffffff;
+  --ok:#15803d; --ok-s:#f0fdf4; --ok-b:#bbf7d0;
+  --warn:#b45309; --warn-s:#fffbeb; --warn-b:#fde68a;
+  --bad:#b91c1c; --bad-s:#fef2f2; --bad-b:#fecaca;
+  --info:#1d4ed8; --info-s:#eff6ff; --info-b:#bfdbfe;
+  --nav-bg:rgba(255,255,255,.94); --hero-top:#ffffff; --map-bg:#f1f5f9; --btn-dark:#0f172a; --btn-dark-h:#1e293b;
+  --r:8px; --r-sm:6px; --r-xs:4px; --r-lg:12px;
+  --sh:0 1px 2px rgba(15,23,42,.05); --sh-md:0 2px 8px rgba(15,23,42,.06); --sh-lg:0 12px 32px rgba(15,23,42,.14);
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --display:var(--font);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs:15px; --fs-sm:13px; --fs-xs:12px;
+  /* sack / trip states, used by both products */
+  --s0:#1d4ed8; --s1:#15803d; --s2:#d97706; --s2t:#b45309; --s3:#b91c1c;
+  --s0s:#eff6ff; --s1s:#f0fdf4; --s2s:#fffbeb; --s3s:#fef2f2;
+  --gold:var(--acc);
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --ink:#f1f5f9; --text:#cbd5e1; --muted:#94a3b8; --faint:#64748b;
+  --line:#1e293b; --line-2:#172033; --line-3:#334155; --bg:#0b1220; --surface:#111827; --card:#111827;
+  --ok:#4ade80; --ok-s:#0f2a1a; --ok-b:#14532d;
+  --warn:#fbbf24; --warn-s:#2a1f0b; --warn-b:#78350f;
+  --bad:#f87171; --bad-s:#2a1214; --bad-b:#7f1d1d;
+  --info:#60a5fa; --info-s:#0f1d33; --info-b:#1e3a8a;
+  --nav-bg:rgba(11,18,32,.92); --hero-top:#111827; --map-bg:#172033; --btn-dark:#f1f5f9; --btn-dark-h:#ffffff;
+  --sh:0 1px 2px rgba(0,0,0,.3); --sh-md:0 2px 8px rgba(0,0,0,.3); --sh-lg:0 12px 32px rgba(0,0,0,.5);
+  --s0:#60a5fa; --s1:#4ade80; --s2:#fbbf24; --s2t:#fbbf24; --s3:#f87171;
+  --s0s:#0f1d33; --s1s:#0f2a1a; --s2s:#2a1f0b; --s3s:#2a1214;
+}
+/* brand accents */
+:root[data-brand=berrytwin]{--acc:#be123c; --acc-h:#9f1239; --acc-s:#fff1f2; --acc-b:#fecdd3; --on-acc:#ffffff; --focus:rgba(190,18,60,.16); --brand:#be123c}
+:root[data-brand=berrytwin][data-theme=dark]{--acc:#f43f5e; --acc-h:#fb7185; --acc-s:#2a1219; --acc-b:#881337; --on-acc:#ffffff; --focus:rgba(244,63,94,.25); --brand:#f43f5e}
+:root[data-brand=feedguard]{--acc:#166534; --acc-h:#14532d; --acc-s:#f0fdf4; --acc-b:#bbf7d0; --on-acc:#ffffff; --focus:rgba(22,101,52,.16); --brand:#166534; --brand-amber:#d97706}
+:root[data-brand=feedguard][data-theme=dark]{--acc:#4ade80; --acc-h:#86efac; --acc-s:#0f2a1a; --acc-b:#14532d; --on-acc:#052e16; --focus:rgba(74,222,128,.25); --brand:#4ade80}
+:root[data-brand]{--berry:var(--acc); --berry-d:var(--acc-h); --berry-50:var(--acc-s); --berry-100:var(--acc-b); --leaf:var(--ok); --ink-fix:var(--on-acc)}
+
+/* ---------- base ---------- */
+/* base type has no weight (:where), so a product's own screen sizes (app headings, etc.) still apply */
+:where(html[data-brand]) body{font:var(--fs)/1.6 var(--font);color:var(--text);background:var(--bg);font-feature-settings:"cv11","ss01"}
+:where(html[data-brand]) :is(h1,h2,h3,h4){color:var(--ink);font-weight:600;letter-spacing:-.015em;line-height:1.2}
+:where(html[data-brand]) h1{font-size:clamp(28px,3.4vw,42px);font-weight:650;letter-spacing:-.025em;line-height:1.12}
+:where(html[data-brand]) h2{font-size:clamp(21px,2.2vw,28px)}
+:where(html[data-brand]) h3{font-size:16px}
+html[data-brand] .small{font-size:var(--fs-sm)} html[data-brand] .tiny{font-size:var(--fs-xs)}
+html[data-brand] .eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+html[data-brand] :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+html[data-brand] ::selection{background:var(--acc-b)}
+
+/* ---------- buttons and fields ---------- */
+html[data-brand] .btn{min-height:38px;height:auto;padding:8px 15px;border-radius:var(--r);border:1px solid var(--acc);background:var(--acc);color:var(--on-acc)!important;
+  font:550 14px/1.25 var(--font);letter-spacing:0;gap:7px;box-shadow:var(--sh);white-space:normal;text-align:center;text-decoration:none!important}
+html[data-brand] .btn:hover{background:var(--acc-h);border-color:var(--acc-h)}
+html[data-brand] .btn:after{display:none!important}
+html[data-brand] .btn.ghost,html[data-brand] .btn.white{background:var(--surface);border-color:var(--line-3);color:var(--ink)!important}
+html[data-brand] .btn.ghost:hover,html[data-brand] .btn.white:hover{background:var(--line-2);border-color:var(--line-3)}
+html[data-brand] .btn.leaf,html[data-brand] .btn.ink{background:var(--btn-dark);border-color:var(--btn-dark);color:var(--bg)!important}
+html[data-brand] .btn.leaf:hover,html[data-brand] .btn.ink:hover{background:var(--btn-dark-h);border-color:var(--btn-dark-h)}
+html[data-brand] .btn.danger{background:var(--surface);border-color:var(--line-3);color:var(--bad)!important} html[data-brand] .btn.danger:hover{background:var(--bad-s);border-color:var(--bad-b)}
+html[data-brand] .btn.wa{background:#15803d;border-color:#15803d;color:#fff!important}
+html[data-brand] .btn.sm{min-height:32px;padding:5px 11px;font-size:13px} html[data-brand] .btn.lg{min-height:44px;padding:10px 20px;font-size:15px}
+html[data-brand] .btn svg{width:16px;height:16px}
+html[data-brand] .btn.icon{width:34px;min-height:34px;padding:0}
+html[data-brand] :is(input,select,textarea){font:14.5px/1.4 var(--font);min-height:40px;padding:9px 12px;border:1px solid var(--line-3);border-radius:var(--r);background:var(--surface);color:var(--ink);box-shadow:none}
+html[data-brand] :is(input,select,textarea):focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--focus)}
+html[data-brand] input:is([type=checkbox],[type=radio]){width:18px;height:18px;min-height:0;padding:0;accent-color:var(--acc)}
+html[data-brand] input[type=range]{padding:0;border:0;min-height:0;accent-color:var(--acc)}
+html[data-brand] label{font-size:13.5px;font-weight:550;color:var(--ink)}
+html[data-brand] .hint{font-size:13px;font-weight:400;color:var(--muted)}
+html[data-brand] .code-input{font:600 22px var(--mono)!important;letter-spacing:.3em!important;min-height:50px;text-align:center}
+html[data-brand] :is(.lang-btn,.theme-btn){min-height:36px;min-width:36px;border-radius:var(--r);font-size:13.5px;border:1px solid var(--line-3);background:var(--surface);color:var(--text)}
+html[data-brand] .lang-menu button{min-height:38px;font-size:14px}
+
+/* ---------- surfaces ---------- */
+html[data-brand] .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh)}
+html[data-brand] .pill{font-size:12px;font-weight:550;padding:3px 9px;border-radius:999px;line-height:1.5}
+html[data-brand] .notice{font-size:13.5px;border-radius:var(--r);padding:10px 14px}
+html[data-brand] .toast{font-size:14px;border-radius:var(--r);padding:10px 16px;box-shadow:var(--sh-lg)}
+html[data-brand] :is(dialog,.modal>div,.modal .box){border-radius:var(--r-lg)}
+html[data-brand] table.t{font-size:13.5px} html[data-brand] .t th{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+html[data-brand] .kpi{font-size:24px;font-weight:600}
+
+/* ---------- status: a dot or icon plus a word; the card stays white ---------- */
+html[data-brand] .st{font-size:14px;font-weight:600;gap:6px} html[data-brand] .st svg{width:18px;height:18px}
+html[data-brand] .st2{color:var(--s2t)}
+
+/* ---------- calm motion: nothing floats, glows, pulses or scrolls by itself ---------- */
+html[data-brand] :is(.bg-fx,.fg-glow){display:none!important}
+html[data-brand] :is(.float,.float-slow,.berry-spin,.hm-halo,.hm-ring){animation:none!important}
+html[data-brand] .pill.live:before{animation:none}
+html[data-brand] .ticker .track{animation:none;flex-wrap:wrap;width:auto;justify-content:center;row-gap:8px;margin:0 auto;max-width:1160px}
+@media(prefers-reduced-motion:reduce){html[data-brand] *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+
+/* ---------- FeedGuard screens (ignored on BerryTwin pages) ---------- */
+/* farmer app: a little larger for phones in sunlight */
+html[data-brand] .fga .btn{min-height:42px;font-size:14.5px} html[data-brand] .fga :is(input,select,textarea){min-height:44px;font-size:15px}
+html[data-brand] .fga label.tick>input{width:20px;height:20px}
+/* website */
+html.fgw body{font-size:var(--fs)}
+.fgw :is(.w-sec>.wrap>h2,.w-col h2){font-size:clamp(24px,2.8vw,34px);font-weight:650;letter-spacing:-.02em;line-height:1.15}
+.fgw :is(.w-hero h1,.w-page h1){font-size:clamp(32px,4vw,48px);font-weight:650;letter-spacing:-.03em;line-height:1.08}
+.fgw :is(.w-page h2){font-size:22px;font-weight:600} .fgw .w-page h3{font-size:17px;font-weight:600}
+.fgw :is(.w-list b,.w-chain b,.w-steps b){font-size:16px;font-weight:600}
+.fgw .w-lead{font-size:17px}
+.fgw .w-lights .nm{font-size:18px;font-weight:600}
+.fgw .w-q{border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-md)} .fgw .w-q h3{font-size:18px;font-weight:600}
+.fgw .w-tag{border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-md)} .fgw .w-tag strong{font-size:40px;font-weight:650}
+.fgw .w-faq summary{font-size:16px;font-weight:600}
+.fgw .w-try .st{font-size:18px;font-weight:600}
+.fgw .w-nav .brand img.wide,.fgw .brand img.wide{height:30px} html.fgw[data-theme=dark] .brand img.wide{background:none;padding:0;filter:none}
+:root[data-brand=feedguard][data-theme=dark] img[src$="logo-wide.png"]{content:url(/assets/logo-wide-dark.png);background:none!important;padding:0!important}
+.fgw .w-foot{font-size:14px}
+/* dairy app and log page */
+.fgw .d-top h1{font-size:22px;font-weight:650} .fgw .d-sign h1{font-size:28px;font-weight:650}
+.fgw .d-app h2{font-size:17px;font-weight:600}
+.fgw .d-item{border:1px solid var(--line);border-inline-start:3px solid var(--c,var(--line-3));border-radius:var(--r);box-shadow:var(--sh)} .fgw .d-item .nm{font-size:16px;font-weight:600}
+.fgw .d-state{background:var(--surface);border:1px solid var(--line);border-inline-start:3px solid var(--c);border-radius:var(--r)} .fgw .d-state .st{font-size:17px;font-weight:600} .fgw .d-state .st svg{width:22px;height:22px} .fgw .d-state p{font-size:15px}
+.fgw .d-tabs a{min-height:56px;font-size:11.5px;font-weight:550;border-top:2px solid transparent} .fgw .d-tabs a.on{border-color:var(--acc)}
+.fgw .d-pin{border-width:2px;font-size:13px}

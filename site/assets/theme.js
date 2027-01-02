@@ -4,6 +4,7 @@
 (function () {
   // The website is hosted on GitHub Pages behind berrytwin.netlify.app; send visitors of the raw copy to the real address.
   if (/\.github\.io$/.test(location.hostname)) { location.replace("https://berrytwin.netlify.app" + location.pathname.replace(/^\/berrytwin/, "") + location.search + location.hash); return; }
+  document.documentElement.setAttribute("data-brand", "berrytwin");
   var KEY = "bt-theme", root = document.documentElement;
   var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   function mode() { try { var m = localStorage.getItem(KEY); return m === "light" || m === "dark" ? m : "auto"; } catch (e) { return "auto"; } }

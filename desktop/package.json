@@ -1,7 +1,7 @@
 {
   "name": "berrytwin-desktop",
   "productName": "BerryTwin",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "description": "BerryTwin for Windows and macOS \u2014 produce transit monitoring, with developer tools",
   "author": "KhetLabs",
   "main": "main.js",
