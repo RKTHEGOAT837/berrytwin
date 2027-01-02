@@ -13,9 +13,9 @@ export function Btn({ title, onPress, kind = "primary", disabled, busy, style, b
   const C = useC();
   const s = useStyles(makeStyles);
   // "leaf" is the dark slate button: slate on light, a raised slate card on dark. Text on it stays white.
-  const bg = kind === "primary" ? C.berry : kind === "leaf" ? (C.isDark ? "#1e293b" : C.ink) : C.card;
+  const bg = kind === "primary" ? C.berry : kind === "leaf" ? C.dark : C.card;
   const fg = kind === "ghost" ? C.ink : kind === "danger" ? C.bad : "#fff";
-  const pressedBg = kind === "primary" ? C.dark : kind === "leaf" ? (C.isDark ? "#334155" : "#1e293b") : C.line2;
+  const pressedBg = kind === "primary" ? C.dark : kind === "leaf" ? C.berry : C.line2;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || busy}
       style={({ pressed }) => [s.btn, big && s.big, { backgroundColor: pressed ? pressedBg : bg, opacity: disabled ? 0.45 : 1 },

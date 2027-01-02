@@ -23,11 +23,11 @@ const config: ExpoConfig = {
   name: "BerryTwin",
   slug: "berrytwin",
   owner: process.env.EXPO_OWNER || undefined,
-  version: "2.4.0",
+  version: "2.4.1",
   scheme: "berrytwin",
   orientation: "portrait",
   icon: "./assets/icon.png",
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: "light",
   backgroundColor: "#fffafa",
   splash: { image: "./assets/splash.png", resizeMode: "contain", backgroundColor: "#fffafa" },
   runtimeVersion: { policy: "appVersion" },
@@ -46,7 +46,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "in.khetlabs.berrytwin",
-    versionCode: 6,
+    versionCode: 7,
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundImage: "./assets/adaptive-icon-bg.png" },
     permissions: [
       "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT",

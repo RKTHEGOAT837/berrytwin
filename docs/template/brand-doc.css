@@ -1,0 +1,30 @@
+/* Document format v1.0 for BerryTwin (red and white) and FeedGuard (green and white) PDFs.
+   The same colours as each product's website theme. Used by tools/make-doc.mjs.
+   <html data-brand="berrytwin|feedguard"> picks the colours; inside a BerryTwin document a
+   <div class="fg"> section (Markdown: <div class="fg" markdown="1">) switches to FeedGuard green. */
+@page{size:A4;margin:22mm 18mm 20mm}
+html[data-brand=berrytwin],.bt{--acc:#be123c;--acc-s:#fff1f2;--ink:#1c1416;--text:#453b3d;--muted:#6b5a5e;--line:#f3e3e6;--line-3:#e9ccd2;--soft:#fff7f8}
+html[data-brand=feedguard],.fg{--acc:#166534;--acc-s:#f0fdf4;--ink:#122019;--text:#38473f;--muted:#56675d;--line:#e2ece5;--line-3:#c8d9ce;--soft:#f6faf7}
+*{box-sizing:border-box}
+body{margin:0;font:10pt/1.55 Inter,"Segoe UI",Arial,sans-serif;color:var(--text);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cover{border-top:4px solid var(--acc);border-bottom:1px solid var(--line);padding:16px 0 14px;margin:0 0 18px}
+.cover img{height:30px;display:block;margin:0 0 18px}
+.cover .kicker{font-size:8pt;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);margin:0 0 4px}
+.cover .meta{font-size:8.5pt;color:var(--muted);margin:6px 0 0}
+h1{font-size:20pt;line-height:1.2;font-weight:650;letter-spacing:-.02em;color:var(--ink);margin:0}
+h2{font-size:13pt;font-weight:600;color:var(--acc);margin:22px 0 8px;padding:0 0 5px;border-bottom:2px solid var(--acc)}
+h3{font-size:10.5pt;font-weight:600;color:var(--ink);margin:14px 0 6px}
+h2,h3{break-after:avoid}
+p{margin:0 0 8px} ul,ol{margin:0 0 8px;padding-left:18px} li{margin:2px 0} li::marker{color:var(--acc)}
+a{color:var(--acc)} strong,b{color:var(--ink);font-weight:600}
+table{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:8.8pt}
+th{background:var(--acc);color:#fff;font-weight:600;text-align:left;padding:6px 7px}
+td{border-bottom:1px solid var(--line);padding:5px 7px;vertical-align:top}
+tbody tr:nth-child(even) td{background:var(--soft)}
+tr{break-inside:avoid}
+blockquote{margin:10px 0;padding:8px 12px;background:var(--acc-s);border-left:3px solid var(--acc);color:var(--text)}
+code{font:8.8pt ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+img{max-width:100%}
+.fg{color:var(--text)}
+th strong,th b{color:#fff}

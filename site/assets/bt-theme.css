@@ -1,0 +1,120 @@
+/* BerryTwin theme v1.0 — one red and white look for every BerryTwin screen:
+   the website, the web apps, the admin portal and the desktop app (the phone apps use src/brand.ts,
+   the emails use mailShell() in netlify/functions-src/core.mjs, with the same colours).
+   Loaded last on every page, after the product stylesheet. Light is the default; dark only if chosen.
+
+   The look: white surfaces, BerryTwin red (#be123c) for everything that is branded or active —
+   buttons, links, the selected tab or menu item, focus rings, charts, badges — and rose-tinted greys for
+   text and lines. No navy, black or other colour panels. Status colours (green fine, amber use first/warning,
+   red problem, blue learning) are only small markers with an icon and a word. 15 px text, 8 px corners, no decorative motion. */
+
+:root{
+  color-scheme:light;
+  --acc:#be123c; --acc-h:#9f1239; --acc-s:#fff1f2; --acc-b:#fecdd3; --on-acc:#ffffff; --focus:rgba(190,18,60,.16); --brand:#be123c;
+  --ink:#1c1416; --text:#453b3d; --muted:#6b5a5e; --faint:#a1898e;
+  --line:#f3e3e6; --line-2:#fff5f6; --line-3:#e9ccd2; --bg:#ffffff; --alt:#fff7f8; --surface:#ffffff; --card:#ffffff;
+  --ok:#15803d; --ok-s:#f0fdf4; --ok-b:#bbf7d0;
+  --warn:#b45309; --warn-s:#fffbeb; --warn-b:#fde68a;
+  --bad:#b91c1c; --bad-s:#fef2f2; --bad-b:#fecaca;
+  --info:#1d4ed8; --info-s:#eff6ff; --info-b:#bfdbfe;
+  --s0:#1d4ed8; --s1:#15803d; --s2:#d97706; --s2t:#b45309; --s3:#b91c1c; --s0s:#eff6ff; --s1s:#f0fdf4; --s2s:#fffbeb; --s3s:#fef2f2;
+  --nav-bg:rgba(255,255,255,.95); --hero-top:#ffffff; --map-bg:#fff7f8; --btn-dark:#9f1239; --btn-dark-h:#be123c;
+  --gold:var(--acc); --brand-amber:var(--acc);
+  --berry:var(--acc); --berry-d:var(--acc-h); --berry-50:var(--acc-s); --berry-100:var(--acc-b); --leaf:var(--ok); --ink-fix:var(--on-acc);
+  --r:8px; --r-sm:6px; --r-xs:4px; --r-lg:12px;
+  --sh:0 1px 2px rgba(0,0,0,.05); --sh-md:0 2px 8px rgba(0,0,0,.06); --sh-lg:0 12px 32px rgba(0,0,0,.14);
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --display:var(--font);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs:15px; --fs-sm:13px; --fs-xs:12px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --acc:#fb7185; --acc-h:#fda4af; --acc-s:#2a1219; --acc-b:#881337; --on-acc:#1c1416; --brand:#fb7185;
+  --ink:#fdf2f4; --text:#e7d3d7; --muted:#b79ea3; --faint:#b79ea3;
+  --line:#3a2227; --line-2:#24151a; --line-3:#52323a; --bg:#170d10; --alt:#24151a; --surface:#20121a; --card:#20121a;
+  --ok:#4ade80; --ok-s:#0f2a1a; --ok-b:#14532d; --warn:#fbbf24; --warn-s:#2a1f0b; --warn-b:#78350f;
+  --bad:#f87171; --bad-s:#2a1214; --bad-b:#7f1d1d; --info:#60a5fa; --info-s:#0f1d33; --info-b:#1e3a8a;
+  --s0:#60a5fa; --s1:#4ade80; --s2:#fbbf24; --s2t:#fbbf24; --s3:#f87171; --s0s:#0f1d33; --s1s:#0f2a1a; --s2s:#2a1f0b; --s3s:#2a1214;
+  --nav-bg:#170d10f0; --hero-top:#20121a; --map-bg:#24151a; --btn-dark:#fb7185; --btn-dark-h:#fda4af;
+  --sh:0 1px 2px rgba(0,0,0,.3); --sh-md:0 2px 8px rgba(0,0,0,.3); --sh-lg:0 12px 32px rgba(0,0,0,.5);
+}
+
+/* base type has no weight (:where), so a product's own screen sizes (app headings, etc.) still apply */
+:where(html) body{font:var(--fs)/1.6 var(--font);color:var(--text);background:var(--bg);font-feature-settings:"cv11","ss01"}
+:where(html) :is(h1,h2,h3,h4){color:var(--ink);font-weight:600;letter-spacing:-.015em;line-height:1.2}
+:where(html) h1{font-size:clamp(28px,3.4vw,42px);font-weight:650;letter-spacing:-.025em;line-height:1.12}
+:where(html) h2{font-size:clamp(21px,2.2vw,28px)}
+:where(html) h3{font-size:16px}
+html:root .small{font-size:var(--fs-sm)} html:root .tiny{font-size:var(--fs-xs)}
+html:root .eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+html:root :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+html:root ::selection{background:var(--acc-b)}
+
+/* ---------- buttons and fields ---------- */
+html:root .btn{min-height:38px;height:auto;padding:8px 15px;border-radius:var(--r);border:1px solid var(--acc);background:var(--acc);color:var(--on-acc)!important;
+  font:550 14px/1.25 var(--font);letter-spacing:0;gap:7px;box-shadow:var(--sh);white-space:normal;text-align:center;text-decoration:none!important}
+html:root .btn:hover{background:var(--acc-h);border-color:var(--acc-h)}
+html:root .btn:after{display:none!important}
+html:root .btn.ghost,html:root .btn.white{background:var(--surface);border-color:var(--line-3);color:var(--ink)!important}
+html:root .btn.ghost:hover,html:root .btn.white:hover{background:var(--line-2);border-color:var(--line-3)}
+html:root .btn.leaf,html:root .btn.ink{background:var(--btn-dark);border-color:var(--btn-dark);color:var(--bg)!important}
+html:root .btn.leaf:hover,html:root .btn.ink:hover{background:var(--btn-dark-h);border-color:var(--btn-dark-h)}
+html:root .btn.danger{background:var(--surface);border-color:var(--line-3);color:var(--bad)!important} html:root .btn.danger:hover{background:var(--bad-s);border-color:var(--bad-b)}
+html:root .btn.wa{background:#15803d;border-color:#15803d;color:#fff!important}
+html:root .btn.sm{min-height:32px;padding:5px 11px;font-size:13px} html:root .btn.lg{min-height:44px;padding:10px 20px;font-size:15px}
+html:root .btn svg{width:16px;height:16px}
+html:root .btn.icon{width:34px;min-height:34px;padding:0}
+html:root :is(input,select,textarea){font:14.5px/1.4 var(--font);min-height:40px;padding:9px 12px;border:1px solid var(--line-3);border-radius:var(--r);background:var(--surface);color:var(--ink);box-shadow:none}
+html:root :is(input,select,textarea):focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--focus)}
+html:root input:is([type=checkbox],[type=radio]){width:18px;height:18px;min-height:0;padding:0;accent-color:var(--acc)}
+html:root input[type=range]{padding:0;border:0;min-height:0;accent-color:var(--acc)}
+html:root label{font-size:13.5px;font-weight:550;color:var(--ink)}
+html:root .hint{font-size:13px;font-weight:400;color:var(--muted)}
+html:root .code-input{font:600 22px var(--mono)!important;letter-spacing:.3em!important;min-height:50px;text-align:center}
+html:root :is(.lang-btn,.theme-btn){min-height:36px;min-width:36px;border-radius:var(--r);font-size:13.5px;border:1px solid var(--line-3);background:var(--surface);color:var(--text)}
+html:root .lang-menu button{min-height:38px;font-size:14px}
+
+/* ---------- surfaces ---------- */
+html:root .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh)}
+html:root .pill{font-size:12px;font-weight:550;padding:3px 9px;border-radius:999px;line-height:1.5}
+html:root .notice{font-size:13.5px;border-radius:var(--r);padding:10px 14px}
+html:root .toast{font-size:14px;border-radius:var(--r);padding:10px 16px;box-shadow:var(--sh-lg)}
+html:root :is(dialog,.modal>div,.modal .box){border-radius:var(--r-lg)}
+html:root table.t{font-size:13.5px} html:root .t th{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+html:root .kpi{font-size:24px;font-weight:600}
+
+/* ---------- status: a dot or icon plus a word; the card stays white ---------- */
+html:root .st{font-size:14px;font-weight:600;gap:6px} html:root .st svg{width:18px;height:18px}
+html:root .st2{color:var(--s2t)}
+
+/* ---------- calm motion: nothing floats, glows, pulses or scrolls by itself ---------- */
+html:root :is(.bg-fx,.fg-glow){display:none!important}
+html:root :is(.float,.float-slow,.berry-spin,.hm-halo,.hm-ring){animation:none!important}
+html:root .pill.live:before{animation:none}
+html:root .ticker .track{animation:none;flex-wrap:wrap;width:auto;justify-content:center;row-gap:8px;margin:0 auto;max-width:1160px}
+@media(prefers-reduced-motion:reduce){html *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+
+
+/* ---------- brand surfaces: nothing dark or off-brand ---------- */
+html:root .btn.leaf,html:root .btn.ink{background:var(--acc-h);border-color:var(--acc-h);color:var(--on-acc)!important}
+html:root .btn.leaf:hover,html:root .btn.ink:hover{background:var(--acc);border-color:var(--acc)}
+html:root .btn.ghost{color:var(--acc-h)!important;border-color:var(--acc-b)} html:root .btn.ghost:hover{background:var(--acc-s);border-color:var(--acc-b)}
+html:root .toast{background:var(--acc-h)!important;color:#fff!important}
+html:root .seg button.on{background:var(--acc)!important;color:var(--on-acc)!important}
+html:root .tabs .on,html:root .tabs button.on,html:root .tabs a.on{color:var(--acc)!important;border-color:var(--acc)!important}
+html:root .chip.on,html:root .pill.acc{background:var(--acc-s);color:var(--acc);border-color:var(--acc-b)}
+html:root .eyebrow{color:var(--acc)}
+/* app and admin sidebar: white with the brand colour on the open page */
+@media(min-width:821px){
+ html:root .side{background:var(--surface)!important;color:var(--text)!important;border-right:1px solid var(--line)!important}
+ html:root .side .brand{color:var(--ink)!important} html:root .side .brand .adm{color:var(--acc);border-color:var(--acc-b);background:var(--acc-s)}
+ html:root .side .sec{color:var(--muted)!important}
+ html:root .side a.nl{color:var(--text)!important} html:root .side a.nl:hover{background:var(--line-2)!important;color:var(--ink)!important}
+ html:root .side a.nl.on{background:var(--acc-s)!important;color:var(--acc)!important;font-weight:600}
+ html:root .side a.nl.on:before{background:var(--acc)!important}
+ html:root .side .nl .ic{color:var(--muted)!important} html:root .side .nl.on .ic,html:root .side .nl:hover .ic{color:var(--acc)!important}
+ html:root .side .foot{border-color:var(--line)!important;color:var(--muted)!important} html:root .side .foot a{color:var(--acc)!important}
+}
+html:root .side .badge{background:var(--acc)!important}
+html:root .c-line{stroke:var(--acc)} html:root .c-dot{fill:var(--acc)}
+html:root :is(section.alt,.band,.alt-bg){background:var(--alt)}

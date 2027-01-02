@@ -1,13 +1,12 @@
-/* BerryTwin theme: "auto" (follow the device), "light" or "dark".
+/* BerryTwin theme: "light" (the default, the brand look), "dark" or "auto" (follow the device).
    Loaded in <head> before the CSS paints, so pages never flash the wrong colours.
-   Any element with [data-theme-toggle] becomes a switch that cycles Auto → Light → Dark. */
+   Any element with [data-theme-toggle] becomes a switch that cycles Light → Dark → Auto. */
 (function () {
   // The website is hosted on GitHub Pages behind berrytwin.netlify.app; send visitors of the raw copy to the real address.
   if (/\.github\.io$/.test(location.hostname)) { location.replace("https://berrytwin.netlify.app" + location.pathname.replace(/^\/berrytwin/, "") + location.search + location.hash); return; }
-  document.documentElement.setAttribute("data-brand", "berrytwin");
   var KEY = "bt-theme", root = document.documentElement;
   var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
-  function mode() { try { var m = localStorage.getItem(KEY); return m === "light" || m === "dark" ? m : "auto"; } catch (e) { return "auto"; } }
+  function mode() { try { var m = localStorage.getItem(KEY); return m === "auto" || m === "dark" ? m : "light"; } catch (e) { return "light"; } }
   function resolved(m) { return m === "auto" ? (mq && mq.matches ? "dark" : "light") : m; }
   var ICON = {
     auto: '<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/>',
@@ -34,12 +33,12 @@
     try { window.dispatchEvent(new CustomEvent("bt-theme", { detail: { mode: m, theme: r } })); } catch (e) {}
   }
   function set(m) {
-    try { if (m === "auto") localStorage.removeItem(KEY); else localStorage.setItem(KEY, m); } catch (e) {}
+    try { if (m === "light") localStorage.removeItem(KEY); else localStorage.setItem(KEY, m); } catch (e) {}
     // In the desktop app, the choice is shared with the app's own screens and the dashboard.
     try { if (window.btDesktop && window.btDesktop.setTheme) window.btDesktop.setTheme(m); } catch (e) {}
     apply();
   }
-  function cycle() { var m = mode(); set(m === "auto" ? "light" : m === "light" ? "dark" : "auto"); }
+  function cycle() { var m = mode(); set(m === "light" ? "dark" : m === "dark" ? "auto" : "light"); }
   window.btTheme = { mode: mode, theme: function () { return resolved(mode()); }, set: set, cycle: cycle, paint: paintToggles };
   if (mq) { var on = function () { if (mode() === "auto") apply(); }; mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on); }
   window.addEventListener("storage", function (e) { if (e.key === KEY) apply(); });

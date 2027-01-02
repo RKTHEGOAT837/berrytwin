@@ -374,12 +374,12 @@ export default function Status({ onEnded, onHelp }: { onEnded: (why: "done" | "l
         <Card style={s.rowCard}>
           <Icon name="volume" size={22} color={C.muted} />
           <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }, dirStyle]}>{t("readAloud")}</Text>
-          <Switch value={aloud} onValueChange={setAloud} trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
+          <Switch value={aloud} onValueChange={setAloud} trackColor={{ true: C.berry, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
         </Card>
         <Card style={s.rowCard}>
           <Icon name="sun" size={22} color={C.muted} />
           <Text style={[s.line, { flex: 1, marginTop: 0, marginLeft: 12 }, dirStyle]}>{t("keepAwake")}</Text>
-          <Switch value={awake} onValueChange={setAwake} trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
+          <Switch value={awake} onValueChange={setAwake} trackColor={{ true: C.berry, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
         </Card>
         <Btn kind="danger" icon="log-out" title={t("endTrip")} onPress={endTrip} style={{ marginTop: 6, marginBottom: 30 }} />
       </ScrollView>
@@ -474,7 +474,7 @@ const makeStyles = (C: Palette) => StyleSheet.create({
   langT: { fontSize: 16, fontWeight: "600", color: C.text, marginLeft: 6 },
   scroll: { padding: 16, paddingBottom: 40 },
   // Always a dark slate card with light text: slate-900 on light, a raised slate-800 on dark.
-  tripCard: { backgroundColor: C.isDark ? "#1e293b" : C.ink, borderColor: C.isDark ? "#334155" : C.ink, padding: 18 },
+  tripCard: { backgroundColor: C.berry, borderColor: C.berry, padding: 18 },
   tripK: { color: "#94a3b8", fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.8 },
   tripName: { color: "#fff", fontSize: 24, fontWeight: "700", marginTop: 4, letterSpacing: -0.4 },
   route: { color: "#e2e8f0", fontSize: 19, fontWeight: "600" },

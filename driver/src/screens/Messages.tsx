@@ -105,7 +105,7 @@ function Thread({ onClose, ownerName, onTripOver }: { onClose: () => void; owner
         </View>
         <Icon name="volume" size={20} color={aloud ? C.ok : C.faint} />
         <Switch value={aloud} onValueChange={setAloud} accessibilityLabel={t("readAloud")} style={{ marginLeft: 6 }}
-          trackColor={{ true: C.ok, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
+          trackColor={{ true: C.berry, false: C.isDark ? "#334155" : C.line }} thumbColor="#fff" />
       </View>
       <Text style={[s.aloudT, rtl && { writingDirection: "rtl" as const }]}>{t("readAloud")}</Text>
 
